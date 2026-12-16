@@ -15,6 +15,7 @@ const BUILT_CLI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 const REFUSES_CONNECTIONS = 'https://127.0.0.1:1/v1';
 const PROCESS_RUNS = 8;
 const PROCESS_TIMEOUT_MS = 60_000;
+const FIRST_TOOL_CALL_ID = 1000;
 
 type Exit = { stdoutLines: string[]; stderr: string; exitCode: number | null };
 
@@ -92,7 +93,7 @@ describe('the built phantom-mcp process', () => {
     await fc.assert(
       fc.asyncProperty(fc.array(anyToolCall, { minLength: 1, maxLength: 6 }), fc.array(aGarbageLine, { maxLength: 3 }), async (calls, garbage) => {
         const env = signedInEnvironment(REFUSES_CONNECTIONS);
-        const firstCallId = 2;
+        const firstCallId = FIRST_TOOL_CALL_ID;
         const callLines = calls.map((call, position) => callLine(call, firstCallId + position));
         const exit = await runBuiltCli(env, [...handshake, ...garbage, ...callLines], 1 + calls.length);
         const messages = exit.stdoutLines.map((line) => {
@@ -116,8 +117,8 @@ describe('the built phantom-mcp process', () => {
 
   it('says the server could not be reached, in words, for a call whose arguments are fine', async () => {
     const env = signedInEnvironment(REFUSES_CONNECTIONS);
-    const exit = await runBuiltCli(env, [...handshake, callLine({ tool: 'phantom_get_balance', args: {}, listedAccessIds: [] }, 2)], 2);
-    const answer = exit.stdoutLines.map((line) => JSON.parse(line)).find((message) => message.id === 2);
+    const exit = await runBuiltCli(env, [...handshake, callLine({ tool: 'phantom_get_balance', args: {}, listedAccessIds: [] }, FIRST_TOOL_CALL_ID)], 2);
+    const answer = exit.stdoutLines.map((line) => JSON.parse(line)).find((message) => message.id === FIRST_TOOL_CALL_ID);
     expect(answer.result.isError).toBe(true);
     expect(answer.result.content[0].text).toMatch(/could not reach/);
     expect(exit.stderr).toBe('');

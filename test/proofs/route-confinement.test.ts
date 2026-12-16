@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { closeAllAgents, connectAgent } from '../helpers/agent.ts';
 import { callToolOnFreshAgent } from '../helpers/call-tool.ts';
 import { cleanDirs } from '../helpers/env.ts';
-import { standInWorkspace, WORKSPACE_PATHNAME, type RecordedRequest } from '../helpers/stand-in-workspace.ts';
+import { workspaceThatRecordsRequests, WORKSPACE_PATHNAME, type RecordedRequest } from '../helpers/stand-in-workspace.ts';
 import { adversarialIdentifier, anyToolCall, DOT_SEGMENT_SPELLINGS, TOOL_NAMES, type ToolName } from '../helpers/tool-calls.ts';
 
 const realFetch = globalThis.fetch;
@@ -48,7 +48,7 @@ const lastPathSegment = (request: RecordedRequest) => request.effectivePathname.
 const TOOLS_THAT_PUT_A_KEY_ID_IN_THE_PATH = ['phantom_update_key_controls', 'phantom_rotate_key', 'phantom_revoke_key'] as const;
 
 const aWellFormedIdentifierThatIsNotADotSegment = fc
-  .string({ unit: 'binary', minLength: 1, maxLength: 24 })
+  .oneof(fc.string({ unit: 'binary', minLength: 1, maxLength: 24 }), fc.constantFrom('a..b', '.a', 'a.', '...', '....', '..%2f', '.. ', ' ..', '..a', '%2e%2e%2e'))
   .filter((identifier) => !DOT_SEGMENT_SPELLINGS.includes(identifier));
 
 const callWithKeyId = (tool: (typeof TOOLS_THAT_PUT_A_KEY_ID_IN_THE_PATH)[number], key_id: string) => ({
@@ -59,7 +59,7 @@ const callWithKeyId = (tool: (typeof TOOLS_THAT_PUT_A_KEY_ID_IN_THE_PATH)[number
 
 describe('every tool is covered by these proofs', () => {
   it('registers exactly the tools the proofs know, so a new tool cannot ship unproven', async () => {
-    const stand = standInWorkspace();
+    const stand = workspaceThatRecordsRequests();
     const agent = await connectAgent(stand.workspace);
     expect((await agent.listTools()).map((tool) => tool.name).sort()).toEqual([...TOOL_NAMES].sort());
   });
@@ -67,7 +67,7 @@ describe('every tool is covered by these proofs', () => {
 
 describe('route confinement', () => {
   it('no tool, given any arguments, sends a request outside the routes of its own purpose', async () => {
-    const stand = standInWorkspace();
+    const stand = workspaceThatRecordsRequests();
     await fc.assert(
       fc.asyncProperty(anyToolCall, async (call) => {
         await callToolOnFreshAgent(stand, call);
@@ -80,7 +80,7 @@ describe('route confinement', () => {
   });
 
   it('an id from the agent stays one path segment and decodes back to the id it was', async () => {
-    const stand = standInWorkspace();
+    const stand = workspaceThatRecordsRequests();
     await fc.assert(
       fc.asyncProperty(fc.constantFrom(...TOOLS_THAT_PUT_A_KEY_ID_IN_THE_PATH), adversarialIdentifier, async (tool, keyId) => {
         await callToolOnFreshAgent(stand, callWithKeyId(tool, keyId));
@@ -92,7 +92,7 @@ describe('route confinement', () => {
   });
 
   it('a well-formed id that is not a dot segment always reaches the server, so no valid id is refused', async () => {
-    const stand = standInWorkspace();
+    const stand = workspaceThatRecordsRequests();
     await fc.assert(
       fc.asyncProperty(fc.constantFrom(...TOOLS_THAT_PUT_A_KEY_ID_IN_THE_PATH), aWellFormedIdentifierThatIsNotADotSegment, async (tool, keyId) => {
         await callToolOnFreshAgent(stand, callWithKeyId(tool, keyId));
@@ -104,7 +104,7 @@ describe('route confinement', () => {
 
 describe('counterexamples the proofs found, kept as regressions', () => {
   it.each(DOT_SEGMENT_SPELLINGS.slice(0, 2))('a key id of %s would have walked up out of /keys, so no request is sent and the agent is told why', async (dotSegment) => {
-    const stand = standInWorkspace();
+    const stand = workspaceThatRecordsRequests();
     for (const tool of TOOLS_THAT_PUT_A_KEY_ID_IN_THE_PATH) {
       const answer = await callToolOnFreshAgent(stand, callWithKeyId(tool, dotSegment));
       expect(answer.isError, tool).toBe(true);
@@ -114,13 +114,13 @@ describe('counterexamples the proofs found, kept as regressions', () => {
   });
 
   it('revoking a key with the id ".." cannot delete the workspace, which only phantom_delete_workspace may do after its name check', async () => {
-    const stand = standInWorkspace();
+    const stand = workspaceThatRecordsRequests();
     await callToolOnFreshAgent(stand, callWithKeyId('phantom_revoke_key', '..'));
     expect(stand.requests.filter((request) => request.method === 'DELETE' && workspaceItself.test(request.effectivePathname))).toEqual([]);
   });
 
   it('a management access listed under the id ".." is not revoked through the workspace route', async () => {
-    const stand = standInWorkspace();
+    const stand = workspaceThatRecordsRequests();
     const answer = await callToolOnFreshAgent(stand, { tool: 'phantom_revoke_management_access', args: { access_id: '..' }, listedAccessIds: ['..'] });
     expect(answer.isError).toBe(true);
     expect(stand.requests.filter((request) => request.method === 'DELETE')).toEqual([]);

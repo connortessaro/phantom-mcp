@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { WorkspaceAccessView } from '../../src/mcp/workspace-client.mts';
 import { closeAllAgents, connectAgent } from '../helpers/agent.ts';
 import { cleanDirs } from '../helpers/env.ts';
-import { standInWorkspace, workspaceServerModel, workspaceViewFixture, WORKSPACE_PATHNAME } from '../helpers/stand-in-workspace.ts';
+import { workspaceThatRecordsRequests, workspaceServerModel, workspaceViewFixture, WORKSPACE_PATHNAME } from '../helpers/stand-in-workspace.ts';
 
 const realFetch = globalThis.fetch;
 afterEach(async () => {
@@ -28,7 +28,7 @@ const deletesOfAccess = (requests: { method: string; effectivePathname: string }
 
 describe('management access', () => {
   it('lists every access the server lists, in its order, without browser sessions on an account workspace', async () => {
-    const stand = standInWorkspace();
+    const stand = workspaceThatRecordsRequests();
     const agent = await connectAgent(stand.workspace);
     await fc.assert(
       fc.asyncProperty(aWorkspaceWithSomeAccess, async ({ account_linked, kinds }) => {
@@ -44,7 +44,7 @@ describe('management access', () => {
   });
 
   it('revokes exactly the ids that are listed and are not a browser session of an account workspace', async () => {
-    const stand = standInWorkspace();
+    const stand = workspaceThatRecordsRequests();
     const agent = await connectAgent(stand.workspace);
     await fc.assert(
       fc.asyncProperty(aWorkspaceWithSomeAccess, fc.nat({ max: 8 }), async ({ account_linked, kinds }, chosenPosition) => {
@@ -71,7 +71,7 @@ describe('management access', () => {
   });
 
   it('revoking the same access twice deletes it once, and the second answer is an error', async () => {
-    const stand = standInWorkspace();
+    const stand = workspaceThatRecordsRequests();
     const agent = await connectAgent(stand.workspace);
     const server = workspaceServerModel(workspaceViewFixture({ account_linked: false, access: accessListedFor(['device', 'device']) }));
     stand.answerWith(server.answer);

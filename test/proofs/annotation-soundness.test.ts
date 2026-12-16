@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { closeAllAgents, connectAgent, type ListedTool } from '../helpers/agent.ts';
 import { callToolOnFreshAgent } from '../helpers/call-tool.ts';
 import { cleanDirs } from '../helpers/env.ts';
-import { standInWorkspace, WORKSPACE_PATHNAME } from '../helpers/stand-in-workspace.ts';
-import { anyToolCall, TOOL_NAMES } from '../helpers/tool-calls.ts';
+import { workspaceServerModel, workspaceThatRecordsRequests, WORKSPACE_PATHNAME } from '../helpers/stand-in-workspace.ts';
+import { anyToolCall, ARGUMENTS_THAT_PASS_THE_SCHEMA, TOOL_NAMES } from '../helpers/tool-calls.ts';
 
 const realFetch = globalThis.fetch;
 afterEach(async () => {
@@ -17,7 +17,7 @@ afterEach(async () => {
 const ANNOTATION_HINTS = ['readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint'] as const;
 
 async function annotationsOfEveryTool() {
-  const stand = standInWorkspace();
+  const stand = workspaceThatRecordsRequests();
   const agent = await connectAgent(stand.workspace);
   const listed: ListedTool[] = await agent.listTools();
   return new Map(listed.map((tool) => [tool.name, tool.annotations ?? {}]));
@@ -38,7 +38,7 @@ describe('annotation soundness', () => {
 
   it('a read-only tool sends only GET requests', async () => {
     const annotations = await annotationsOfEveryTool();
-    const stand = standInWorkspace();
+    const stand = workspaceThatRecordsRequests();
     await fc.assert(
       fc.asyncProperty(anyToolCall, async (call) => {
         await callToolOnFreshAgent(stand, call);
@@ -51,7 +51,7 @@ describe('annotation soundness', () => {
 
   it('a tool that is not marked destructive never sends DELETE and never replaces a key secret', async () => {
     const annotations = await annotationsOfEveryTool();
-    const stand = standInWorkspace();
+    const stand = workspaceThatRecordsRequests();
     await fc.assert(
       fc.asyncProperty(anyToolCall, async (call) => {
         await callToolOnFreshAgent(stand, call);
@@ -67,7 +67,7 @@ describe('annotation soundness', () => {
 
   it('a tool marked idempotent sends the same requests the second time as the first', async () => {
     const annotations = await annotationsOfEveryTool();
-    const stand = standInWorkspace();
+    const stand = workspaceThatRecordsRequests();
     const comparable = () => stand.requests.map(({ method, url, body }) => ({ method, url, body }));
     await fc.assert(
       fc.asyncProperty(anyToolCall, async (call) => {
@@ -78,5 +78,31 @@ describe('annotation soundness', () => {
         expect(comparable(), call.tool).toEqual(firstTime);
       }),
     );
+  });
+
+  it.each(TOOL_NAMES)('%s, if marked idempotent, answers the same and leaves the same server state when called twice in a row', async (tool) => {
+    const annotations = await annotationsOfEveryTool();
+    if (annotations.get(tool)?.idempotentHint !== true) return;
+    const stand = workspaceThatRecordsRequests();
+    const agent = await connectAgent(stand.workspace);
+    const server = workspaceServerModel();
+    stand.answerWith(server.answer);
+    const firstAnswer = await agent.callTool(tool, ARGUMENTS_THAT_PASS_THE_SCHEMA[tool]);
+    const stateAfterOnce = server.current();
+    const secondAnswer = await agent.callTool(tool, ARGUMENTS_THAT_PASS_THE_SCHEMA[tool]);
+    expect(secondAnswer).toEqual(firstAnswer);
+    expect(server.current()).toEqual(stateAfterOnce);
+  });
+
+  it.each(['phantom_create_key', 'phantom_rotate_key', 'phantom_revoke_management_access', 'phantom_delete_workspace'] as const)('%s really is not idempotent, so its hint saying so is not hiding a repeat that is safe', async (tool) => {
+    const stand = workspaceThatRecordsRequests();
+    const agent = await connectAgent(stand.workspace);
+    const server = workspaceServerModel();
+    stand.answerWith(server.answer);
+    const firstAnswer = await agent.callTool(tool, ARGUMENTS_THAT_PASS_THE_SCHEMA[tool]);
+    const stateAfterOnce = server.current();
+    const secondAnswer = await agent.callTool(tool, ARGUMENTS_THAT_PASS_THE_SCHEMA[tool]);
+    expect(secondAnswer.isError === firstAnswer.isError && JSON.stringify(server.current()) === JSON.stringify(stateAfterOnce)).toBe(false);
+    expect((await annotationsOfEveryTool()).get(tool)?.idempotentHint).toBe(false);
   });
 });

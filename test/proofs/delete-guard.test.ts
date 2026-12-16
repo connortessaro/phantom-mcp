@@ -3,7 +3,7 @@ import fc from 'fast-check';
 import { afterEach, describe, expect, it } from 'vitest';
 import { closeAllAgents, connectAgent } from '../helpers/agent.ts';
 import { cleanDirs } from '../helpers/env.ts';
-import { standInWorkspace, workspaceServerModel, workspaceViewFixture, WORKSPACE_PATHNAME } from '../helpers/stand-in-workspace.ts';
+import { workspaceThatRecordsRequests, workspaceServerModel, workspaceViewFixture, WORKSPACE_PATHNAME } from '../helpers/stand-in-workspace.ts';
 
 const realFetch = globalThis.fetch;
 afterEach(async () => {
@@ -35,7 +35,7 @@ const deletesOfTheWorkspace = (requests: { method: string; effectivePathname: st
 
 describe('workspace deletion guard', () => {
   it('sends a DELETE exactly when the supplied name is strictly equal to the workspace name', async () => {
-    const stand = standInWorkspace();
+    const stand = workspaceThatRecordsRequests();
     const agent = await connectAgent(stand.workspace);
     await fc.assert(
       fc.asyncProperty(
@@ -59,7 +59,7 @@ describe('workspace deletion guard', () => {
   });
 
   it('reads the workspace once and deletes at most once, and the delete is the last request', async () => {
-    const stand = standInWorkspace();
+    const stand = workspaceThatRecordsRequests();
     const agent = await connectAgent(stand.workspace);
     await fc.assert(
       fc.asyncProperty(workspaceName, async (name) => {
@@ -72,7 +72,7 @@ describe('workspace deletion guard', () => {
   });
 
   it('is idempotent: once the workspace is gone, calling again sends no second DELETE and ends in the same state', async () => {
-    const stand = standInWorkspace();
+    const stand = workspaceThatRecordsRequests();
     const agent = await connectAgent(stand.workspace);
     await fc.assert(
       fc.asyncProperty(workspaceName, async (name) => {
@@ -91,7 +91,7 @@ describe('workspace deletion guard', () => {
   });
 
   it('never deletes when the name is the empty string or is missing, which the schema refuses before any request', async () => {
-    const stand = standInWorkspace();
+    const stand = workspaceThatRecordsRequests();
     const agent = await connectAgent(stand.workspace);
     for (const args of [{ name: '' }, {}, { name: 5 }, { name: null }, { name: 'Connor', extra: true }]) {
       const reply = await agent.callToolAndKeepProtocolReply('phantom_delete_workspace', args);

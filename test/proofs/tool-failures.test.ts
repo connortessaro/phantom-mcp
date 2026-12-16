@@ -7,8 +7,8 @@ import { CliError, PhantomApiError } from '../../src/core/errors.mts';
 import type { WorkspaceClient } from '../../src/mcp/workspace-client.mts';
 import { closeAllAgents, connectAgent } from '../helpers/agent.ts';
 import { cleanDirs } from '../helpers/env.ts';
-import { standInWorkspace } from '../helpers/stand-in-workspace.ts';
-import { anyUtf16String, TOOL_NAMES, type ToolName } from '../helpers/tool-calls.ts';
+import { workspaceThatRecordsRequests } from '../helpers/stand-in-workspace.ts';
+import { anyUtf16String, ARGUMENTS_THAT_PASS_THE_SCHEMA, TOOL_NAMES } from '../helpers/tool-calls.ts';
 
 const realFetch = globalThis.fetch;
 afterEach(async () => {
@@ -28,24 +28,9 @@ const anythingThatCanBeThrown: fc.Arbitrary<unknown> = fc.oneof(
   fc.double(),
   fc.boolean(),
   fc.bigInt(),
-  fc.constantFrom(null, undefined, {}, [], Symbol('thrown')),
-  fc.dictionary(fc.string({ maxLength: 4 }), fc.jsonValue(), { maxKeys: 3 }),
+  fc.constantFrom(null, undefined, {}, [], Symbol('thrown'), Object.create(null)),
+  fc.dictionary(fc.string({ maxLength: 4 }), fc.jsonValue(), { maxKeys: 3, noNullPrototype: true }),
 );
-
-const argumentsThatPassTheSchema: Record<ToolName, Record<string, unknown>> = {
-  phantom_get_balance: {},
-  phantom_list_keys: {},
-  phantom_create_key: { name: 'My laptop', limit_usd: 5 },
-  phantom_update_key_controls: { key_id: 'key_laptop', name: 'renamed' },
-  phantom_rotate_key: { key_id: 'key_laptop' },
-  phantom_revoke_key: { key_id: 'key_laptop' },
-  phantom_get_spend: { from: '2026-12-01', to: '2026-12-15' },
-  phantom_list_recent_usage: { limit: 5 },
-  phantom_get_billing_link: { purpose: 'manage_billing' },
-  phantom_list_management_access: {},
-  phantom_revoke_management_access: { access_id: 'acc_device' },
-  phantom_delete_workspace: { name: 'Connor' },
-};
 
 describe('a failure is an answer, never a protocol error', () => {
   it('every tool turns anything its workspace client throws into one readable error text', async () => {
@@ -56,7 +41,7 @@ describe('a failure is an answer, never a protocol error', () => {
         };
         const agent = await connectAgent(workspaceThatAlwaysThrows);
         try {
-          const reply = await agent.callToolAndKeepProtocolReply(tool, argumentsThatPassTheSchema[tool]);
+          const reply = await agent.callToolAndKeepProtocolReply(tool, ARGUMENTS_THAT_PASS_THE_SCHEMA[tool]);
           const description = `${tool} threw ${inspect(thrown)}`;
           expect(reply.error, description).toBeUndefined();
           const answer = reply.result as { isError?: boolean; content: { type: string; text: string }[] };
@@ -75,7 +60,7 @@ describe('a failure is an answer, never a protocol error', () => {
     await fc.assert(
       fc.asyncProperty(fc.constantFrom(...TOOL_NAMES), fc.string({ unit: 'binary', minLength: 1, maxLength: 30 }).filter((message) => message.trim() !== ''), async (tool, message) => {
         const agent = await connectAgent({ call: () => Promise.reject(new Error(message)) });
-        const answer = await agent.callTool(tool, argumentsThatPassTheSchema[tool]);
+        const answer = await agent.callTool(tool, ARGUMENTS_THAT_PASS_THE_SCHEMA[tool]);
         expect(answer.content[0].text).toBe(message);
         await agent.close();
       }),
@@ -83,7 +68,7 @@ describe('a failure is an answer, never a protocol error', () => {
   });
 
   it('an id with a lone surrogate, which cannot be put in a URL, is refused as an error answer and sends nothing', async () => {
-    const stand = standInWorkspace();
+    const stand = workspaceThatRecordsRequests();
     const agent = await connectAgent(stand.workspace);
     const aLoneSurrogate = fc.constantFrom('\ud800', '\udbff', '\udc00', '\udfff');
     await fc.assert(
@@ -99,11 +84,11 @@ describe('a failure is an answer, never a protocol error', () => {
   });
 
   it('refuses arguments the schema does not allow, without a request, as an answer the agent can read', async () => {
-    const stand = standInWorkspace();
+    const stand = workspaceThatRecordsRequests();
     const agent = await connectAgent(stand.workspace);
     await fc.assert(
       fc.asyncProperty(fc.constantFrom(...TOOL_NAMES), fc.dictionary(fc.string({ minLength: 1, maxLength: 6 }), fc.jsonValue(), { minKeys: 1, maxKeys: 3 }), async (tool, junk) => {
-        const sendsOnlyKnownArguments = Object.keys(argumentsThatPassTheSchema[tool]);
+        const sendsOnlyKnownArguments = Object.keys(ARGUMENTS_THAT_PASS_THE_SCHEMA[tool]);
         fc.pre(Object.keys(junk).some((name) => !sendsOnlyKnownArguments.includes(name)));
         stand.forgetRequests();
         const reply = await agent.callToolAndKeepProtocolReply(tool, junk);

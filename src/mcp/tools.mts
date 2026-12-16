@@ -17,6 +17,7 @@ const MICRO_USD_PER_USD = 1_000_000;
 const ONE_MICRO_USD = 1 / MICRO_USD_PER_USD;
 const LARGEST_USD_AMOUNT_WITH_A_SAFE_MICRO_USD_INTEGER = Math.floor(Number.MAX_SAFE_INTEGER / MICRO_USD_PER_USD);
 const LONGEST_BUDGET_PERIOD_DAYS = 3650;
+const FAILED_WITHOUT_A_REASON = 'The call failed and gave no reason.';
 const KEY_SECRET_NOTE = 'This key is shown once and cannot be read again. Give it to the person or store it where they asked.';
 
 const dateAsIsoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date as YYYY-MM-DD.');
@@ -27,8 +28,6 @@ const usdAmountOrNullToRemove = usdAmount.nullable().optional();
 function structuredResult(data: Record<string, unknown>): CallToolResult {
   return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }], structuredContent: data };
 }
-
-const FAILED_WITHOUT_A_REASON = 'The call failed and gave no reason.';
 
 function failureResult(error: unknown): CallToolResult {
   const message = error instanceof Error ? error.message : String(error);

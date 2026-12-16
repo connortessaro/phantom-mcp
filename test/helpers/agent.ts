@@ -2,7 +2,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/server';
 import { createPhantomMcpServer } from '../../src/mcp/tools.mts';
 import type { WorkspaceClient } from '../../src/mcp/workspace-client.mts';
 
-export type ToolAnswer = { content: { type: string; text: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean };
+type ToolAnswer = { content: { type: string; text: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean };
 export type ListedTool = { name: string; description?: string; annotations?: Record<string, boolean> };
 
 const openAgentClosers: Array<() => Promise<void>> = [];

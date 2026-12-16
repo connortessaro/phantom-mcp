@@ -51,3 +51,18 @@ export const anyToolCall: fc.Arbitrary<ToolCall> = fc.oneof(
   toolCall('phantom_revoke_management_access', fc.record({ access_id: adversarialIdentifier })),
   toolCall('phantom_delete_workspace', fc.record({ name: fc.oneof(fc.constant(WORKSPACE_NAME), fc.string({ unit: 'binary', maxLength: 12 })) })),
 );
+
+export const ARGUMENTS_THAT_PASS_THE_SCHEMA: Record<ToolName, Record<string, unknown>> = {
+  phantom_get_balance: {},
+  phantom_list_keys: {},
+  phantom_create_key: { name: 'My laptop', limit_usd: 5 },
+  phantom_update_key_controls: { key_id: 'key_laptop', name: 'renamed' },
+  phantom_rotate_key: { key_id: 'key_laptop' },
+  phantom_revoke_key: { key_id: 'key_laptop' },
+  phantom_get_spend: { from: '2026-12-01', to: '2026-12-15' },
+  phantom_list_recent_usage: { limit: 5 },
+  phantom_get_billing_link: { purpose: 'manage_billing' },
+  phantom_list_management_access: {},
+  phantom_revoke_management_access: { access_id: 'acc_device' },
+  phantom_delete_workspace: { name: WORKSPACE_NAME },
+};

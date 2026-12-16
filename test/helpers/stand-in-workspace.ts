@@ -36,7 +36,7 @@ export function workspaceViewFixture(overrides: Partial<WorkspaceView> = {}): Wo
   };
 }
 
-export const SPEND_REPORT_FIXTURE = {
+const SPEND_REPORT_FIXTURE = {
   scope: 'workspace',
   from: '2026-12-01',
   to: '2026-12-15',
@@ -140,15 +140,11 @@ export function workspaceServerModel(initialView: WorkspaceView = workspaceViewF
 
 export const answerLikeTheServer = (view?: WorkspaceView): Answerer => workspaceServerModel(view).answer;
 
-export function standInWorkspace(options: { answerer?: Answerer; baseUrl?: string; workspaceId?: string; managementToken?: string } = {}) {
+export function workspaceThatRecordsRequests() {
   const env = tenv();
-  const baseUrl = options.baseUrl ?? BASE;
-  saveManagementSession(env, baseUrl, {
-    workspaceId: options.workspaceId ?? WORKSPACE_ID,
-    managementToken: options.managementToken ?? MANAGEMENT_TOKEN,
-  });
+  saveManagementSession(env, BASE, { workspaceId: WORKSPACE_ID, managementToken: MANAGEMENT_TOKEN });
   const requests: RecordedRequest[] = [];
-  const answering = { answerer: options.answerer ?? answerLikeTheServer() };
+  const answering = { answerer: answerLikeTheServer() };
   stubFetch((url, init) => {
     const effective = new URL(url);
     const request: RecordedRequest = {
@@ -163,7 +159,7 @@ export function standInWorkspace(options: { answerer?: Answerer; baseUrl?: strin
     return answering.answerer(request);
   });
   return {
-    workspace: workspaceClientFromSavedSession(env, baseUrl),
+    workspace: workspaceClientFromSavedSession(env, BASE),
     requests,
     answerWith: (answerer: Answerer) => {
       answering.answerer = answerer;
