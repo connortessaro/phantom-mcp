@@ -1,16 +1,13 @@
 // docs: The tools phantom mcp serves (src/mcp/tools.mts), driven through the real MCP server over an in-memory pipe and the real workspace client, with fetch answered by a recording stand-in for the workspace API: the tool list and what each tool's annotations promise, the call each tool makes, the key secret that creating and rotating return, the error result a failed call gives, a success answer that is not the data a tool promises, and an argument the schema refuses
 import { afterEach, describe, expect, it } from 'vitest';
-import { InMemoryTransport } from '@modelcontextprotocol/server';
 import { saveManagementSession } from '../src/agents/management-session.mts';
 import { PhantomApiError } from '../src/core/errors.mts';
-import { createPhantomMcpServer } from '../src/mcp/tools.mts';
-import { workspaceClientFromSavedSession, type WorkspaceClient, type WorkspaceView } from '../src/mcp/workspace-client.mts';
+import { workspaceClientFromSavedSession, type WorkspaceView } from '../src/mcp/workspace-client.mts';
+import { closeAllAgents, connectAgent } from './helpers/agent.ts';
 import { cleanDirs, tenv } from './helpers/env.ts';
 import { BASE, json, stubFetch } from './helpers/fetch.ts';
 
 type RecordedCall = { method: string; path: string; body: unknown };
-type ToolAnswer = { content: { type: string; text: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean };
-type ListedTool = { name: string; description?: string; annotations?: Record<string, boolean> };
 
 const WORKSPACE: WorkspaceView = {
   id: 'ws_1',
@@ -48,9 +45,8 @@ const SPEND_REPORT = {
 };
 
 const realFetch = globalThis.fetch;
-const closers: Array<() => Promise<void>> = [];
 afterEach(async () => {
-  for (const close of closers.splice(0)) await close();
+  await closeAllAgents();
   globalThis.fetch = realFetch;
   cleanDirs();
 });
@@ -71,35 +67,6 @@ function standInWorkspace(answers: Record<string, unknown>) {
     return json(answer);
   });
   return { workspace: workspaceClientFromSavedSession(env, BASE), calls };
-}
-
-async function connectAgent(workspace: WorkspaceClient) {
-  const [agentSide, serverSide] = InMemoryTransport.createLinkedPair();
-  const server = createPhantomMcpServer(workspace);
-  await server.connect(serverSide);
-  const waiting = new Map<number, (message: { result?: unknown; error?: unknown }) => void>();
-  agentSide.onmessage = (message) => {
-    const reply = message as { id?: number; result?: unknown; error?: unknown };
-    if (typeof reply.id === 'number') waiting.get(reply.id)?.(reply);
-  };
-  await agentSide.start();
-  let nextId = 1;
-  const ask = (method: string, params: Record<string, unknown> = {}) =>
-    new Promise<{ result?: unknown; error?: unknown }>((resolve) => {
-      const id = nextId++;
-      waiting.set(id, resolve);
-      void agentSide.send({ jsonrpc: '2.0', id, method, params });
-    });
-  await ask('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test-agent', version: '1.0.0' } });
-  await agentSide.send({ jsonrpc: '2.0', method: 'notifications/initialized' });
-  closers.push(() => agentSide.close());
-  return {
-    listTools: async () => ((await ask('tools/list')).result as { tools: ListedTool[] }).tools,
-    callTool: async (name: string, args: Record<string, unknown> = {}) => {
-      const reply = await ask('tools/call', { name, arguments: args });
-      return reply.result as ToolAnswer;
-    },
-  };
 }
 
 describe('the tool list', () => {
