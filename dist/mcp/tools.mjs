@@ -29,9 +29,46 @@ async function runTool(work) {
         return failureResult(error);
     }
 }
+const WorkspaceViewSchema = z.object({
+    id: z.string(),
+    name: z.string(),
+    account_linked: z.boolean(),
+    balance_usd: z.number(),
+    billing_state: z.string().nullable(),
+    held_usd: z.number(),
+    access: z.array(z.object({ id: z.string(), kind: z.string(), expires_at: z.string().nullable(), created_at: z.string() })),
+    keys: z.array(z.object({
+        id: z.string(),
+        name: z.string(),
+        prefix: z.string(),
+        is_active: z.boolean(),
+        spent_usd: z.number(),
+        limit_usd: z.number().nullable(),
+        budget_usd: z.number().nullable(),
+        rate_usd_per_min: z.number().nullable(),
+        period_days: z.number().nullable(),
+        expires_at: z.string(),
+    })),
+    charges: z.array(z.object({
+        model: z.string(),
+        why: z.string().nullable(),
+        prompt_tokens: z.number(),
+        completion_tokens: z.number(),
+        cost_usd: z.number(),
+        created_at: z.string(),
+    })),
+});
+const KeySecretSchema = z.object({ api_key: z.string(), key_id: z.string() }).passthrough();
+const KeyUpdatedSchema = z.object({ updated: z.boolean() }).passthrough();
+const KeyRevokedSchema = z.object({ revoked: z.boolean() }).passthrough();
+const SpendReportSchema = z.object({ scope: z.string(), total: z.object({ calls: z.number(), spent_usd: z.number() }).passthrough() }).passthrough();
+const BillingStartSchema = z.object({ checkout_url: z.string() }).passthrough();
+const BillingPortalSchema = z.object({ portal_url: z.string() }).passthrough();
+const AccessRevokedSchema = z.object({ revoked: z.boolean() }).passthrough();
+const WorkspaceDeletedSchema = z.object({ deleted: z.boolean() }).passthrough();
 export function createPhantomMcpServer(workspace) {
     const server = new McpServer({ name: 'phantom-mcp-server', version: VERSION });
-    const loadWorkspaceView = () => workspace.call('GET', '');
+    const loadWorkspaceView = () => workspace.call('GET', '', WorkspaceViewSchema);
     server.registerTool('phantom_get_balance', {
         title: 'Get Phantom balance',
         description: 'Read the workspace balance: credit left in USD, whether billing is set up (billing_state), and USD held for requests in flight.',
@@ -80,7 +117,7 @@ export function createPhantomMcpServer(workspace) {
             .strict(),
         annotations: CREATES_SOMETHING,
     }, ({ name, limit_usd }) => runTool(async () => {
-        const created = await workspace.call('POST', '/keys', {
+        const created = await workspace.call('POST', '/keys', KeySecretSchema, {
             ...(name === undefined ? {} : { name }),
             limit_usd: limit_usd ?? null,
         });
@@ -105,7 +142,7 @@ export function createPhantomMcpServer(workspace) {
         if (Object.keys(body).length === 0) {
             throw new CliError('Send at least one of name, limit_usd, budget_usd, period_days or rate_usd_per_min.', 'nothing_to_change');
         }
-        await workspace.call('PATCH', `/keys/${encodeURIComponent(key_id)}`, body);
+        await workspace.call('PATCH', `/keys/${encodeURIComponent(key_id)}`, KeyUpdatedSchema, body);
         return { updated: true, key_id, changes: body };
     }));
     server.registerTool('phantom_rotate_key', {
@@ -114,7 +151,7 @@ export function createPhantomMcpServer(workspace) {
         inputSchema: z.object({ key_id: keyIdFromListKeys }).strict(),
         annotations: DESTROYS_SOMETHING,
     }, ({ key_id }) => runTool(async () => {
-        const rotated = await workspace.call('POST', `/keys/${encodeURIComponent(key_id)}`, { action: 'rotate' });
+        const rotated = await workspace.call('POST', `/keys/${encodeURIComponent(key_id)}`, KeySecretSchema, { action: 'rotate' });
         return { ...rotated, note: KEY_SECRET_NOTE };
     }));
     server.registerTool('phantom_revoke_key', {
@@ -123,7 +160,7 @@ export function createPhantomMcpServer(workspace) {
         inputSchema: z.object({ key_id: keyIdFromListKeys }).strict(),
         annotations: REVOKES_ONE_KEY,
     }, ({ key_id }) => runTool(async () => {
-        await workspace.call('DELETE', `/keys/${encodeURIComponent(key_id)}`);
+        await workspace.call('DELETE', `/keys/${encodeURIComponent(key_id)}`, KeyRevokedSchema);
         return { revoked: true, key_id };
     }));
     server.registerTool('phantom_get_spend', {
@@ -143,7 +180,7 @@ export function createPhantomMcpServer(workspace) {
         if (to)
             range.set('to', to);
         const query = range.size > 0 ? `?${range}` : '';
-        return workspace.call('GET', `/spend${query}`);
+        return workspace.call('GET', `/spend${query}`, SpendReportSchema);
     }));
     server.registerTool('phantom_list_recent_usage', {
         title: 'List recent Phantom usage',
@@ -178,18 +215,18 @@ export function createPhantomMcpServer(workspace) {
         switch (purpose) {
             case 'add_payment_method': {
                 try {
-                    const started = await workspace.call('POST', '/billing/start', {});
+                    const started = await workspace.call('POST', '/billing/start', BillingStartSchema, {});
                     return { purpose, url: started.checkout_url ?? null };
                 }
                 catch (error) {
                     if (!(error instanceof PhantomApiError) || error.status !== 409)
                         throw error;
-                    const portal = await workspace.call('POST', '/billing/portal', {});
+                    const portal = await workspace.call('POST', '/billing/portal', BillingPortalSchema, {});
                     return { purpose: 'manage_billing', url: portal.portal_url ?? null };
                 }
             }
             case 'manage_billing': {
-                const portal = await workspace.call('POST', '/billing/portal', {});
+                const portal = await workspace.call('POST', '/billing/portal', BillingPortalSchema, {});
                 return { purpose, url: portal.portal_url ?? null };
             }
             default: {
@@ -228,7 +265,7 @@ export function createPhantomMcpServer(workspace) {
         if (view.account_linked && entry.kind === 'session') {
             throw new CliError('That is a browser session, which the dashboard keeps for /keys. Revoke it there, not from an agent.', 'management_access_browser_session');
         }
-        await workspace.call('DELETE', `/access/${encodeURIComponent(access_id)}`);
+        await workspace.call('DELETE', `/access/${encodeURIComponent(access_id)}`, AccessRevokedSchema);
         return { revoked: true, access_id };
     }));
     server.registerTool('phantom_delete_workspace', {
@@ -240,7 +277,7 @@ export function createPhantomMcpServer(workspace) {
         const view = await loadWorkspaceView();
         if (view.name !== name)
             throw new CliError('That name does not match this workspace, so nothing was deleted. Use the name phantom_get_balance returns.', 'workspace_name_mismatch');
-        const deleted = await workspace.call('DELETE', '');
+        const deleted = await workspace.call('DELETE', '', WorkspaceDeletedSchema);
         return { deleted: true, ...deleted };
     }));
     return server;

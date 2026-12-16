@@ -1,3 +1,4 @@
+import * as z from 'zod/v4';
 import type { Env } from '../core/state.mts';
 export type WorkspaceKeyView = {
     id: string;
@@ -37,6 +38,6 @@ export type WorkspaceView = {
     charges: WorkspaceChargeView[];
 };
 export type WorkspaceClient = {
-    call<Answer>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', pathInsideWorkspace: string, body?: unknown): Promise<Answer>;
+    call<Answer>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', pathInsideWorkspace: string, schema: z.ZodType<Answer>, body?: unknown): Promise<Answer>;
 };
 export declare function workspaceClientFromSavedSession(env: Env, baseUrl: string | undefined): WorkspaceClient;

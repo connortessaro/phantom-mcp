@@ -1,5 +1,7 @@
 // docs: The calls phantom mcp makes to the workspace API (/v1/workspaces/<id>/...), the same ones the dashboard makes, with the management token phantom login saved as the Bearer credential. `workspaceClientFromSavedSession` stops with the sign-in-again sentence when there is no usable saved session. The types are the parts of the workspace the tools read
+import * as z from 'zod/v4';
 import { readManagementSession } from '../agents/management-session.mts';
+import { PhantomApiError } from '../core/errors.mts';
 import { request } from '../core/request.mts';
 import type { Env } from '../core/state.mts';
 
@@ -45,14 +47,22 @@ export type WorkspaceView = {
 };
 
 export type WorkspaceClient = {
-  call<Answer>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', pathInsideWorkspace: string, body?: unknown): Promise<Answer>;
+  call<Answer>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', pathInsideWorkspace: string, schema: z.ZodType<Answer>, body?: unknown): Promise<Answer>;
 };
 
 export function workspaceClientFromSavedSession(env: Env, baseUrl: string | undefined): WorkspaceClient {
   const session = readManagementSession(env, baseUrl);
   const workspacePath = `/workspaces/${encodeURIComponent(session.workspaceId)}`;
   return {
-    call: (method, pathInsideWorkspace, body) =>
-      request(method, `${workspacePath}${pathInsideWorkspace}`, session.managementToken, body, baseUrl),
+    async call(method, pathInsideWorkspace, schema, body) {
+      try {
+        return await request(method, `${workspacePath}${pathInsideWorkspace}`, session.managementToken, schema, body, baseUrl);
+      } catch (error) {
+        if (error instanceof PhantomApiError && error.status === 401) {
+          throw new PhantomApiError(401, error.code, 'This sign-in no longer works. Run `phantom logout, then phantom login` in the CLI, or sign in on /keys.');
+        }
+        throw error;
+      }
+    },
   };
 }

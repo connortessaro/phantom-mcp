@@ -1,33 +1,41 @@
 // docs: Calls to Phantom's server: `apiBase` (the PHANTOM_BASE_URL it is given, https only, or phantom.codes), `request` with a Bearer key and a 30-second deadline, `fetchAnswer`, and the sentences for its error answers and for a network that won't connect
+import * as z from 'zod/v4';
 import { PhantomApiError, die } from "./errors.mjs";
 export const DEFAULT_BASE_URL = 'https://phantom.codes/v1';
 export const REQUEST_TIMEOUT_MS = 30_000;
 async function readAnswer(res) {
+    const contentType = res.headers.get('content-type')?.split(';')[0]?.trim() ?? '';
     const text = await res.text();
     if (text.trim() === '')
-        return { json: {}, kind: 'empty' };
+        return { json: {}, kind: 'empty', contentType };
     try {
-        return { json: JSON.parse(text), kind: 'json' };
+        return { json: JSON.parse(text), kind: 'json', contentType };
     }
     catch {
-        return { json: {}, kind: 'text' };
+        return { json: {}, kind: 'text', contentType };
     }
 }
 export function answerError(status, answer) {
     if (answer.kind === 'json')
         return apiError(status, answer.json);
+    if (status === 429) {
+        return new PhantomApiError(429, 'rate_limited', 'Phantom AI is rate-limiting requests right now (HTTP 429). Wait a minute and try again.');
+    }
     if (status === 502 || status === 503 || status === 504) {
         return new PhantomApiError(status, String(status), `Phantom AI is not answering right now (HTTP ${status}). Wait a minute and try again.`);
     }
     const what = answer.kind === 'empty' ? 'an empty answer' : 'an error page instead of data';
     return new PhantomApiError(status, String(status), `Phantom AI sent ${what} (HTTP ${status}). Check PHANTOM_BASE_URL, and try again in a minute.`);
 }
-const UNREACHABLE = new Set(['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENETUNREACH', 'EHOSTUNREACH', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET']);
+const UNREACHABLE = new Set(['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ConnectionRefused', 'ECONNRESET', 'ETIMEDOUT', 'ENETUNREACH', 'EHOSTUNREACH', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET']);
 export function explainNetworkError(err, host = 'Phantom AI') {
-    if (!(err instanceof TypeError) || err.message !== 'fetch failed')
+    if (!(err instanceof TypeError))
+        return null;
+    const ownCode = err.code;
+    if (err.message !== 'fetch failed' && !ownCode)
         return null;
     const cause = (err.cause ?? {});
-    const code = cause.code ?? '';
+    const code = ownCode ?? cause.code ?? '';
     if (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY/.test(code)) {
         return `phantom could not make a secure connection to ${host} (${code}). A work network or a VPN can cause this. Try another network.`;
     }
@@ -57,7 +65,7 @@ export async function fetchAnswer(url, init, label, timeoutMs = REQUEST_TIMEOUT_
         clearTimeout(timer);
     }
 }
-export async function request(method, path, apiKey, body, baseUrl, headers = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
+export async function request(method, path, apiKey, schema, body, baseUrl, headers = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
     const { res, answer } = await fetchAnswer(`${apiBase(baseUrl)}${path}`, {
         method,
         headers: {
@@ -69,7 +77,17 @@ export async function request(method, path, apiKey, body, baseUrl, headers = {},
     }, `${method} ${path}`, timeoutMs);
     if (!res.ok)
         throw answerError(res.status, answer);
-    return answer.json;
+    const typeNote = answer.contentType ? ` (${answer.contentType})` : '';
+    if (answer.kind !== 'json') {
+        throw new PhantomApiError(res.status, 'unexpected_response', `Phantom AI sent an unexpected answer (HTTP ${res.status}${typeNote}).`);
+    }
+    const parsed = schema.safeParse(answer.json);
+    if (!parsed.success) {
+        const fields = parsed.error.issues.map((issue) => issue.path.join('.')).filter(Boolean);
+        const fieldNote = fields.length > 0 ? ` Missing or invalid: ${fields.join(', ')}.` : '';
+        throw new PhantomApiError(res.status, 'unexpected_response', `Phantom AI sent unexpected data (HTTP ${res.status}${typeNote}).${fieldNote}`);
+    }
+    return parsed.data;
 }
 export function apiBase(baseUrl) {
     return httpsOnly(baseUrl || DEFAULT_BASE_URL);
