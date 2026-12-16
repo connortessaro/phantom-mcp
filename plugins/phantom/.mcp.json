@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "phantom": {
+      "command": "phantom-mcp"
+    }
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "name": "@phantomcodes/mcp",
+  "version": "1.0.0",
+  "description": "The Phantom MCP server: manage Phantom keys, spend and billing from a coding agent.",
+  "license": "Apache-2.0",
+  "homepage": "https://phantom.codes",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/connortessaro/phantom-mcp.git"
+  },
+  "type": "module",
+  "bin": {
+    "phantom-mcp": "dist/cli.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/serve.d.mts",
+      "import": "./dist/serve.mjs"
+    }
+  },
+  "files": [
+    "dist",
+    "plugins",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "dev": "bun src/cli.mts",
+    "test": "vitest run",
+    "typecheck": "tsc -p . --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.5.0",
+    "zod": "^4.6.6"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "typescript": "^6.0.3",
+    "vitest": "^5.0.5"
+  }
+}

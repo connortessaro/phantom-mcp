@@ -1,0 +1,17 @@
+{
+  "name": "phantom",
+  "version": "1.0.0",
+  "description": "Manage your Phantom keys, spend and billing by asking your agent.",
+  "author": {
+    "name": "Phantom"
+  },
+  "homepage": "https://phantom.codes",
+  "repository": "https://github.com/connortessaro/phantom-mcp",
+  "keywords": [
+    "phantom",
+    "api-keys",
+    "usage",
+    "billing",
+    "mcp"
+  ]
+}

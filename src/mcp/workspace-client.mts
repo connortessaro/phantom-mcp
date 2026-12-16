@@ -1,0 +1,58 @@
+// docs: The calls phantom mcp makes to the workspace API (/v1/workspaces/<id>/...), the same ones the dashboard makes, with the management token phantom login saved as the Bearer credential. `workspaceClientFromSavedSession` stops with the sign-in-again sentence when there is no usable saved session. The types are the parts of the workspace the tools read
+import { readManagementSession } from '../agents/management-session.mts';
+import { request } from '../core/request.mts';
+import type { Env } from '../core/state.mts';
+
+export type WorkspaceKeyView = {
+  id: string;
+  name: string;
+  prefix: string;
+  is_active: boolean;
+  spent_usd: number;
+  limit_usd: number | null;
+  budget_usd: number | null;
+  rate_usd_per_min: number | null;
+  period_days: number | null;
+  expires_at: string;
+};
+
+export type WorkspaceChargeView = {
+  model: string;
+  why: string | null;
+  prompt_tokens: number;
+  completion_tokens: number;
+  cost_usd: number;
+  created_at: string;
+};
+
+export type WorkspaceAccessView = {
+  id: string;
+  kind: string;
+  expires_at: string | null;
+  created_at: string;
+};
+
+export type WorkspaceView = {
+  id: string;
+  name: string;
+  account_linked: boolean;
+  balance_usd: number;
+  billing_state: string | null;
+  held_usd: number;
+  access: WorkspaceAccessView[];
+  keys: WorkspaceKeyView[];
+  charges: WorkspaceChargeView[];
+};
+
+export type WorkspaceClient = {
+  call<Answer>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', pathInsideWorkspace: string, body?: unknown): Promise<Answer>;
+};
+
+export function workspaceClientFromSavedSession(env: Env, baseUrl: string | undefined): WorkspaceClient {
+  const session = readManagementSession(env, baseUrl);
+  const workspacePath = `/workspaces/${encodeURIComponent(session.workspaceId)}`;
+  return {
+    call: (method, pathInsideWorkspace, body) =>
+      request(method, `${workspacePath}${pathInsideWorkspace}`, session.managementToken, body, baseUrl),
+  };
+}
