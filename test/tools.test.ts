@@ -1,9 +1,12 @@
-// docs: The tools phantom mcp serves (src/mcp/tools.mts), driven through the real MCP server over an in-memory pipe with a recording stand-in for the workspace API: the tool list and what each tool's annotations promise, the call each tool makes, the key secret that creating and rotating return, the error result a failed call gives, and an argument the schema refuses
+// docs: The tools phantom mcp serves (src/mcp/tools.mts), driven through the real MCP server over an in-memory pipe and the real workspace client, with fetch answered by a recording stand-in for the workspace API: the tool list and what each tool's annotations promise, the call each tool makes, the key secret that creating and rotating return, the error result a failed call gives, a success answer that is not the data a tool promises, and an argument the schema refuses
 import { afterEach, describe, expect, it } from 'vitest';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
+import { saveManagementSession } from '../src/agents/management-session.mts';
 import { PhantomApiError } from '../src/core/errors.mts';
 import { createPhantomMcpServer } from '../src/mcp/tools.mts';
-import type { WorkspaceClient, WorkspaceView } from '../src/mcp/workspace-client.mts';
+import { workspaceClientFromSavedSession, type WorkspaceClient, type WorkspaceView } from '../src/mcp/workspace-client.mts';
+import { cleanDirs, tenv } from './helpers/env.ts';
+import { BASE, json, stubFetch } from './helpers/fetch.ts';
 
 type RecordedCall = { method: string; path: string; body: unknown };
 type ToolAnswer = { content: { type: string; text: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean };
@@ -33,23 +36,41 @@ const WORKSPACE: WorkspaceView = {
   })),
 };
 
+const SPEND_REPORT = {
+  scope: 'workspace',
+  from: '2026-12-01',
+  to: '2026-12-15',
+  total: { calls: 3, spent_usd: 1, prompt_tokens: 300, completion_tokens: 150 },
+  keys: [],
+  models: [],
+  days: [],
+  routing: { available: false },
+};
+
+const realFetch = globalThis.fetch;
 const closers: Array<() => Promise<void>> = [];
 afterEach(async () => {
   for (const close of closers.splice(0)) await close();
+  globalThis.fetch = realFetch;
+  cleanDirs();
 });
 
 function standInWorkspace(answers: Record<string, unknown>) {
+  const env = tenv();
+  saveManagementSession(env, BASE, { workspaceId: 'ws_1', managementToken: 'management-token' });
+  const workspaceUrl = `${BASE}/workspaces/ws_1`;
   const calls: RecordedCall[] = [];
-  const workspace: WorkspaceClient = {
-    async call<Answer>(method: string, path: string, body?: unknown) {
-      calls.push({ method, path, body });
-      const answer = answers[`${method} ${path}`];
-      if (answer === undefined) throw new PhantomApiError(404, 'not_found', `Key not found.`);
-      if (answer instanceof Error) throw answer;
-      return answer as Answer;
-    },
-  };
-  return { workspace, calls };
+  stubFetch((url, init) => {
+    const method = init.method ?? 'GET';
+    const path = url.slice(workspaceUrl.length);
+    calls.push({ method, path, body: init.body === undefined ? undefined : JSON.parse(String(init.body)) });
+    const answer = answers[`${method} ${path}`];
+    if (answer === undefined) return json({ error: { code: 'not_found', message: 'Key not found.' } }, 404);
+    if (answer instanceof PhantomApiError) return json({ error: { code: answer.code, message: answer.message } }, answer.status);
+    if (answer instanceof Response) return answer.clone();
+    return json(answer);
+  });
+  return { workspace: workspaceClientFromSavedSession(env, BASE), calls };
 }
 
 async function connectAgent(workspace: WorkspaceClient) {
@@ -134,10 +155,9 @@ describe('reading', () => {
   });
 
   it('reads spend for a range, and for this month when none is given', async () => {
-    const report = { scope: 'workspace', total: { calls: 3, spent_usd: 1 } };
-    const { workspace, calls } = standInWorkspace({ 'GET /spend?from=2026-12-01&to=2026-12-15': report, 'GET /spend': report });
+    const { workspace, calls } = standInWorkspace({ 'GET /spend?from=2026-12-01&to=2026-12-15': SPEND_REPORT, 'GET /spend': SPEND_REPORT });
     const agent = await connectAgent(workspace);
-    expect((await agent.callTool('phantom_get_spend', { from: '2026-12-01', to: '2026-12-15' })).structuredContent).toEqual(report);
+    expect((await agent.callTool('phantom_get_spend', { from: '2026-12-01', to: '2026-12-15' })).structuredContent).toEqual(SPEND_REPORT);
     await agent.callTool('phantom_get_spend');
     expect(calls.map((call) => call.path)).toEqual(['/spend?from=2026-12-01&to=2026-12-15', '/spend']);
   });
@@ -165,15 +185,15 @@ describe('reading', () => {
 
 describe('keys', () => {
   it('creates a key and hands the agent its secret, with a name and a limit', async () => {
-    const { workspace, calls } = standInWorkspace({ 'POST /keys': { api_key: 'sk-phantom-brandnew', key_name: 'CI' } });
+    const { workspace, calls } = standInWorkspace({ 'POST /keys': { api_key: 'sk-phantom-brandnew', key_id: 'key_ci', key_name: 'CI' } });
     const answer = await (await connectAgent(workspace)).callTool('phantom_create_key', { name: 'CI', limit_usd: 5 });
     expect(calls).toEqual([{ method: 'POST', path: '/keys', body: { name: 'CI', limit_usd: 5 } }]);
-    expect(answer.structuredContent).toMatchObject({ api_key: 'sk-phantom-brandnew', key_name: 'CI' });
+    expect(answer.structuredContent).toMatchObject({ api_key: 'sk-phantom-brandnew', key_id: 'key_ci', key_name: 'CI' });
     expect(answer.content[0].text).toContain('sk-phantom-brandnew');
   });
 
   it('creates a key with no limit when none is given', async () => {
-    const { workspace, calls } = standInWorkspace({ 'POST /keys': { api_key: 'sk-phantom-x', key_name: 'API key' } });
+    const { workspace, calls } = standInWorkspace({ 'POST /keys': { api_key: 'sk-phantom-x', key_id: 'key_x', key_name: 'API key' } });
     await (await connectAgent(workspace)).callTool('phantom_create_key');
     expect(calls[0].body).toEqual({ limit_usd: null });
   });
@@ -271,5 +291,67 @@ describe('failures', () => {
     expect((await agent.callTool('phantom_get_spend', { from: 'last week' })).isError).toBe(true);
     expect((await agent.callTool('phantom_list_recent_usage', { limit: 500 })).isError).toBe(true);
     expect(calls).toEqual([]);
+  });
+});
+
+const htmlPageHoldingASecret = new Response('<html>Sign in. sk-phantom-leaked-from-page</html>', { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
+
+const SUCCESS_ANSWERS_THAT_ARE_NOT_DATA = [
+  { label: 'an HTML page', answer: htmlPageHoldingASecret, named: ['HTTP 200', 'text/html'] },
+  { label: 'an empty body', answer: new Response('', { status: 200 }), named: ['HTTP 200'] },
+  { label: 'JSON null', answer: json(null), named: ['HTTP 200', 'application/json'] },
+  { label: 'a JSON object without the promised fields', answer: json({}), named: ['HTTP 200', 'application/json'] },
+];
+
+const EVERY_TOOL_CALL: { tool: string; args: Record<string, unknown>; answeredBy: string; answeredFirst?: Record<string, unknown> }[] = [
+  { tool: 'phantom_get_balance', args: {}, answeredBy: 'GET ' },
+  { tool: 'phantom_list_keys', args: {}, answeredBy: 'GET ' },
+  { tool: 'phantom_create_key', args: { name: 'CI' }, answeredBy: 'POST /keys' },
+  { tool: 'phantom_update_key_controls', args: { key_id: 'key_laptop', name: 'Laptop' }, answeredBy: 'PATCH /keys/key_laptop' },
+  { tool: 'phantom_rotate_key', args: { key_id: 'key_laptop' }, answeredBy: 'POST /keys/key_laptop' },
+  { tool: 'phantom_revoke_key', args: { key_id: 'key_laptop' }, answeredBy: 'DELETE /keys/key_laptop' },
+  { tool: 'phantom_get_spend', args: {}, answeredBy: 'GET /spend' },
+  { tool: 'phantom_list_recent_usage', args: {}, answeredBy: 'GET ' },
+  { tool: 'phantom_get_billing_link', args: { purpose: 'add_payment_method' }, answeredBy: 'POST /billing/start' },
+  { tool: 'phantom_get_billing_link', args: { purpose: 'manage_billing' }, answeredBy: 'POST /billing/portal' },
+  { tool: 'phantom_list_management_access', args: {}, answeredBy: 'GET ' },
+  { tool: 'phantom_revoke_management_access', args: { access_id: 'acc_device' }, answeredBy: 'DELETE /access/acc_device', answeredFirst: { 'GET ': WORKSPACE } },
+  { tool: 'phantom_delete_workspace', args: { name: 'Connor' }, answeredBy: 'DELETE ', answeredFirst: { 'GET ': WORKSPACE } },
+];
+
+describe.each(EVERY_TOOL_CALL)('$tool $args when a success answer is not the data it promises', ({ tool, args, answeredBy, answeredFirst }) => {
+  it.each(SUCCESS_ANSWERS_THAT_ARE_NOT_DATA)('fails on $label, naming the status and content type but not the body', async ({ answer, named }) => {
+    const { workspace } = standInWorkspace({ ...answeredFirst, [answeredBy]: answer });
+    const result = await (await connectAgent(workspace)).callTool(tool, args);
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent).toBeUndefined();
+    for (const part of named) expect(result.content[0].text).toContain(part);
+    expect(result.content[0].text).not.toMatch(/sk-phantom-leaked|shown once/);
+  });
+});
+
+describe('answers that need a specific sentence', () => {
+  it('names the missing api_key when a created key comes back without its secret', async () => {
+    const { workspace } = standInWorkspace({ 'POST /keys': { key_id: 'key_ci', key_name: 'CI' } });
+    const result = await (await connectAgent(workspace)).callTool('phantom_create_key', { name: 'CI' });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('api_key');
+  });
+
+  it('says to sign out and sign in again when the server no longer accepts the management sign-in', async () => {
+    const refused = json({ error: 'This sign-in no longer works. Sign in again: run `phantom login` in the CLI, or sign in on /keys.' }, 401);
+    const { workspace } = standInWorkspace({ 'GET ': refused });
+    const result = await (await connectAgent(workspace)).callTool('phantom_get_balance');
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('phantom logout, then phantom login');
+  });
+
+  it('calls a plain-text 429 a rate limit, not a wrong PHANTOM_BASE_URL', async () => {
+    const limited = new Response('Too Many Requests', { status: 429, headers: { 'content-type': 'text/plain' } });
+    const { workspace } = standInWorkspace({ 'GET ': limited });
+    const result = await (await connectAgent(workspace)).callTool('phantom_get_balance');
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('HTTP 429');
+    expect(result.content[0].text).not.toContain('PHANTOM_BASE_URL');
   });
 });
