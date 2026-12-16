@@ -108,25 +108,26 @@ export function httpsOnly(baseUrl) {
 const CODE_SENTENCES = {
     invalid_key: 'Phantom AI does not accept this key. It may be mistyped, revoked or expired. Check the key in PHANTOM_API_KEY.',
 };
+const isNonBlankString = (value) => typeof value === 'string' && value.trim() !== '';
 export function apiError(status, json) {
     json = json && typeof json === 'object' ? json : {};
     const err = json.error;
+    const detail = json.detail;
     let code = String(status);
     let msg = `HTTP ${status}`;
     if (err && typeof err === 'object' && !Array.isArray(err)) {
         const e = err;
-        code = typeof e.code === 'string' ? e.code : code;
-        msg = typeof e.message === 'string' ? e.message : msg;
+        code = isNonBlankString(e.code) ? e.code : code;
+        msg = isNonBlankString(e.message) ? e.message : msg;
     }
     else if (typeof err === 'string') {
-        const detail = json.detail;
-        msg = typeof detail === 'string' && detail ? detail : (CODE_SENTENCES[err] ?? err);
+        msg = isNonBlankString(detail) ? detail : (CODE_SENTENCES[err] ?? (isNonBlankString(err) ? err : msg));
         code = /^[a-z][a-z0-9_]*$/.test(err) ? err : `http_${status}`;
     }
-    else if (typeof json.detail === 'string') {
-        msg = json.detail;
+    else if (isNonBlankString(detail)) {
+        msg = detail;
         const c = json.code;
-        if (typeof c === 'string' && c)
+        if (isNonBlankString(c))
             code = c;
     }
     return new PhantomApiError(status, code, msg);

@@ -13,19 +13,26 @@ const REVOKES_ONE_KEY = { ...DESTROYS_SOMETHING, idempotentHint: true } as const
 
 const DEFAULT_RECENT_USAGE_ROWS = 20;
 const MAX_RECENT_USAGE_ROWS = 50;
+const MICRO_USD_PER_USD = 1_000_000;
+const ONE_MICRO_USD = 1 / MICRO_USD_PER_USD;
+const LARGEST_USD_AMOUNT_WITH_A_SAFE_MICRO_USD_INTEGER = Math.floor(Number.MAX_SAFE_INTEGER / MICRO_USD_PER_USD);
+const LONGEST_BUDGET_PERIOD_DAYS = 3650;
 const KEY_SECRET_NOTE = 'This key is shown once and cannot be read again. Give it to the person or store it where they asked.';
 
 const dateAsIsoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date as YYYY-MM-DD.');
 const keyIdFromListKeys = z.string().min(1).describe('The key_id phantom_list_keys returned.');
-const usdAmountOrNullToRemove = z.number().positive().nullable().optional();
+const usdAmount = z.number().min(ONE_MICRO_USD).max(LARGEST_USD_AMOUNT_WITH_A_SAFE_MICRO_USD_INTEGER);
+const usdAmountOrNullToRemove = usdAmount.nullable().optional();
 
 function structuredResult(data: Record<string, unknown>): CallToolResult {
   return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }], structuredContent: data };
 }
 
+const FAILED_WITHOUT_A_REASON = 'The call failed and gave no reason.';
+
 function failureResult(error: unknown): CallToolResult {
   const message = error instanceof Error ? error.message : String(error);
-  return { content: [{ type: 'text', text: message }], isError: true };
+  return { content: [{ type: 'text', text: message.trim() === '' ? FAILED_WITHOUT_A_REASON : message }], isError: true };
 }
 
 async function runTool(work: () => Promise<Record<string, unknown>>): Promise<CallToolResult> {
@@ -139,7 +146,7 @@ export function createPhantomMcpServer(workspace: WorkspaceClient): McpServer {
       inputSchema: z
         .object({
           name: z.string().min(1).max(60).optional().describe('A name to tell the key apart, such as "My laptop".'),
-          limit_usd: z.number().positive().nullable().optional().describe('Lifetime spend limit in USD. Leave out or null for no limit.'),
+          limit_usd: usdAmountOrNullToRemove.describe('Lifetime spend limit in USD. Leave out or null for no limit.'),
         })
         .strict(),
       annotations: CREATES_SOMETHING,
@@ -166,7 +173,7 @@ export function createPhantomMcpServer(workspace: WorkspaceClient): McpServer {
           name: z.string().min(1).max(60).optional(),
           limit_usd: usdAmountOrNullToRemove,
           budget_usd: usdAmountOrNullToRemove,
-          period_days: z.number().int().positive().nullable().optional(),
+          period_days: z.number().int().min(1).max(LONGEST_BUDGET_PERIOD_DAYS).nullable().optional(),
           rate_usd_per_min: usdAmountOrNullToRemove,
         })
         .strict(),

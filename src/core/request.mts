@@ -127,23 +127,25 @@ const CODE_SENTENCES: Record<string, string> = {
   invalid_key: 'Phantom AI does not accept this key. It may be mistyped, revoked or expired. Check the key in PHANTOM_API_KEY.',
 };
 
+const isNonBlankString = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
+
 export function apiError(status: number, json: unknown): PhantomApiError {
   json = json && typeof json === 'object' ? json : {};
   const err = (json as Record<string, unknown>).error;
+  const detail = (json as Record<string, unknown>).detail;
   let code = String(status);
   let msg = `HTTP ${status}`;
   if (err && typeof err === 'object' && !Array.isArray(err)) {
     const e = err as Record<string, unknown>;
-    code = typeof e.code === 'string' ? e.code : code;
-    msg = typeof e.message === 'string' ? e.message : msg;
+    code = isNonBlankString(e.code) ? e.code : code;
+    msg = isNonBlankString(e.message) ? e.message : msg;
   } else if (typeof err === 'string') {
-    const detail = (json as Record<string, unknown>).detail;
-    msg = typeof detail === 'string' && detail ? detail : (CODE_SENTENCES[err] ?? err);
+    msg = isNonBlankString(detail) ? detail : (CODE_SENTENCES[err] ?? (isNonBlankString(err) ? err : msg));
     code = /^[a-z][a-z0-9_]*$/.test(err) ? err : `http_${status}`;
-  } else if (typeof (json as Record<string, unknown>).detail === 'string') {
-    msg = (json as Record<string, string>).detail;
+  } else if (isNonBlankString(detail)) {
+    msg = detail;
     const c = (json as Record<string, unknown>).code;
-    if (typeof c === 'string' && c) code = c;
+    if (isNonBlankString(c)) code = c;
   }
   return new PhantomApiError(status, code, msg);
 }
