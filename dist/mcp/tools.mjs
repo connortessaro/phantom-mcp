@@ -189,7 +189,7 @@ export function createPhantomMcpServer(workspace) {
     }));
     server.registerTool('phantom_list_recent_usage', {
         title: 'List recent Phantom usage',
-        description: 'List the latest requests, newest first: when, the model that answered, why the router chose it, tokens, and cost in USD. Prompt and completion text is never stored, so it is not here.',
+        description: 'List the latest requests, newest first: when, the model that answered, why the router chose it, tokens, and cost in USD. It does not include prompt or completion text.',
         inputSchema: z
             .object({
             limit: z.number().int().min(1).max(MAX_RECENT_USAGE_ROWS).default(DEFAULT_RECENT_USAGE_ROWS).describe('How many rows, up to 50.'),
