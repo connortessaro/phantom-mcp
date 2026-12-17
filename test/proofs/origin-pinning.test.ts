@@ -1,4 +1,3 @@
-// docs: Proof that the management token goes only to the site that issued it. For any saved base URL and any configured PHANTOM_BASE_URL, built from schemes, look-alike and userinfo hosts, ports, paths and malformed text, a request is sent exactly when both are https and have the same origin, every request that is sent has the saved origin, and every other combination sends nothing and stops with a sentence
 import fc from 'fast-check';
 import * as z from 'zod/v4';
 import { afterEach, describe, expect, it } from 'vitest';

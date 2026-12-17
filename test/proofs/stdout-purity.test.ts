@@ -1,4 +1,3 @@
-// docs: Proof that the real phantom-mcp process keeps stdout for the protocol. Started as dist/cli.mjs, with no sign-in or a sign-in for another site it prints one sentence to stderr, nothing to stdout, and exits 1. Signed in, with a server that refuses connections, every stdout line is a JSON-RPC 2.0 message over generated tool calls and garbage input lines, each tool call gets one answer that is an error result and never a protocol error, and the process exits 0 when stdin closes
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

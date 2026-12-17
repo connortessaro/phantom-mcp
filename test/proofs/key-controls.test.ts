@@ -1,4 +1,3 @@
-// docs: Proof of what the key and usage tools send and return. Whatever amount or period an agent passes, including NaN, infinities, denormals and huge values, every request body is one Phantom's server accepts. An update sends exactly the fields supplied, so against a model of the server it changes those fields and no others, and twice is the same as once. Create sends the name only when given and a limit that is null when none is. Recent usage is the newest rows in order, cut to the limit. Spend sends exactly the dates given
 import fc from 'fast-check';
 import { afterEach, describe, expect, it } from 'vitest';
 import { closeAllAgents, connectAgent } from '../helpers/agent.ts';
@@ -195,7 +194,8 @@ describe('create and rotate', () => {
     const agent = await connectAgent(stand.workspace);
     const answer = await agent.callTool('phantom_rotate_key', { key_id: 'key_laptop' });
     expect(stand.requests.map((request) => [request.method, request.body])).toEqual([['POST', { action: 'rotate' }]]);
-    expect(answer.structuredContent).toMatchObject({ api_key: 'sk-phantom-rotated-1', key_id: 'key_rotated_1' });
+    expect(answer.structuredContent?.key_id).toBe('key_rotated_1');
+    expect(answer.structuredContent?.api_key).toBe('sk-phantom-rotated-1');
     expect(answer.structuredContent?.note).toContain('shown once');
   });
 });

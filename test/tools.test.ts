@@ -1,4 +1,3 @@
-// docs: The tools phantom mcp serves (src/mcp/tools.mts), driven through the real MCP server over an in-memory pipe and the real workspace client, with fetch answered by a recording stand-in for the workspace API: the tool list and what each tool's annotations promise, the call each tool makes, the key secret that creating and rotating return, the error result a failed call gives, a success answer that is not the data a tool promises, and an argument the schema refuses
 import { afterEach, describe, expect, it } from 'vitest';
 import { saveManagementSession } from '../src/agents/management-session.mts';
 import { PhantomApiError } from '../src/core/errors.mts';

@@ -1,4 +1,3 @@
-// docs: The tools phantom mcp gives an agent, one for each thing the dashboard does: read the balance, keys, spend and recent usage; create, change, rotate and revoke a key (creating or rotating returns the new key itself, shown once, so the agent can hand it over or store it); get the Stripe link to add a payment method or manage billing; list and revoke the management access phantom login made; delete the workspace. Every tool names its effect in `annotations`, so a client asks the person before a destructive one. A failed call comes back as an error result the agent can read, never as a protocol error
 import { McpServer, type CallToolResult } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 import { CliError, PhantomApiError } from '../core/errors.mts';

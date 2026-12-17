@@ -1,4 +1,3 @@
-// docs: Proof about what comes back from Phantom's server. For every status and every shape of JSON body, apiError and answerError give a PhantomApiError that keeps the status and has a sentence that is not blank and a code that is not empty. request resolves exactly for a 2xx JSON body the schema accepts, returns the schema's own parse of it, and otherwise rejects with a PhantomApiError that does not echo any value from the body. The network sentence always names the host
 import fc from 'fast-check';
 import * as z from 'zod/v4';
 import { afterEach, describe, expect, it } from 'vitest';

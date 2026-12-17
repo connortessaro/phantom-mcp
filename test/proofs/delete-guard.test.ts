@@ -1,4 +1,3 @@
-// docs: Proof that the workspace is deleted only by phantom_delete_workspace and only when the name passed is exactly the workspace's own name. For any two names that differ, even by one space, a letter's case or a Unicode normalization form, no DELETE is sent and the agent gets an error it can read. For equal names exactly one DELETE reaches the workspace, and a repeat call deletes nothing more
 import fc from 'fast-check';
 import { afterEach, describe, expect, it } from 'vitest';
 import { closeAllAgents, connectAgent } from '../helpers/agent.ts';

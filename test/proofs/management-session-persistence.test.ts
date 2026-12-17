@@ -1,4 +1,3 @@
-// docs: Proof about the saved management session on disk. Saving then reading returns the same session for any workspace id and token, and saving again replaces it; the file is mode 600 inside folders of mode 700 with no half-written leftovers; and whatever bytes the file holds, reading gives either a complete session for this site or a sentence that says to sign in again, never another kind of failure and never the token in that sentence
 import { mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import fc from 'fast-check';

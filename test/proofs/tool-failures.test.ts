@@ -1,4 +1,3 @@
-// docs: Proof that a failure never reaches the agent as a protocol error. Whatever the workspace client throws, an Error with any message, a PhantomApiError, a CliError, a bare string, number or object, the tool answers with isError and one text block the agent can read; a lone surrogate in an id, which encodeURIComponent refuses, is such a failure too and sends nothing
 import { inspect } from 'node:util';
 import fc from 'fast-check';
 import * as z from 'zod/v4';

@@ -1,4 +1,3 @@
-// docs: Proof that the management token goes only where it belongs. Over generated calls to every tool, each request carries it as the Bearer credential and nowhere else, so it is not in the URL or the body, and no answer to the agent, success or error, contains it, whatever shape of body the server puts the token in and when the connection itself fails
 import fc from 'fast-check';
 import { afterEach, describe, expect, it } from 'vitest';
 import { closeAllAgents, connectAgent } from '../helpers/agent.ts';

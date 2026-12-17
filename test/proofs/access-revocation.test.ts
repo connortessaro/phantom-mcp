@@ -1,4 +1,3 @@
-// docs: Proof about management access. phantom_list_management_access shows every access the workspace lists, minus browser sessions when the workspace belongs to a Phantom account, in the server's order. phantom_revoke_management_access sends a DELETE exactly when the id is in that workspace's own list and is not a browser session of an account workspace, and otherwise sends none and tells the agent why
 import fc from 'fast-check';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { WorkspaceAccessView } from '../../src/mcp/workspace-client.mts';
