@@ -1,7 +1,7 @@
 {
   "name": "@phantomcodes/mcp",
-  "version": "1.0.0",
-  "description": "The Phantom MCP server: manage Phantom keys, spend and billing from a coding agent.",
+  "version": "2.0.0",
+  "description": "An MCP server that tells a coding agent how Phantom works: its System One model, the tier router, the CLI and the API.",
   "license": "Apache-2.0",
   "homepage": "https://phantom.codes",
   "repository": {
@@ -12,15 +12,9 @@
   "bin": {
     "phantom-mcp": "dist/cli.mjs"
   },
-  "exports": {
-    ".": {
-      "types": "./dist/serve.d.mts",
-      "import": "./dist/serve.mjs"
-    }
-  },
   "files": [
     "dist",
-    "plugins",
+    "topics",
     "README.md",
     "LICENSE"
   ],

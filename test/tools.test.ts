@@ -1,330 +1,81 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { saveManagementSession } from '../src/agents/management-session.mts';
-import { PhantomApiError } from '../src/core/errors.mts';
-import { workspaceClientFromSavedSession, type WorkspaceView } from '../src/mcp/workspace-client.mts';
-import { closeAllAgents, connectAgent } from './helpers/agent.ts';
-import { cleanDirs, tenv } from './helpers/env.ts';
-import { BASE, json, stubFetch } from './helpers/fetch.ts';
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import fc from 'fast-check';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { TOPIC_IDS, TOPICS_FOLDER, type TopicId } from '../src/topics.mts';
+import { connectAgent, type ProtocolReply, type ToolAnswer } from './helpers/agent.ts';
 
-type RecordedCall = { method: string; path: string; body: unknown };
+type Listing = { topics: { topic: string; title: string; summary: string }[] };
 
-const WORKSPACE: WorkspaceView = {
-  id: 'ws_1',
-  name: 'Connor',
-  account_linked: true,
-  balance_usd: 12.5,
-  billing_state: 'active',
-  held_usd: 0.25,
-  access: [
-    { id: 'acc_device', kind: 'device', expires_at: '2027-01-01T00:00:00Z', created_at: '2026-12-01T00:00:00Z' },
-    { id: 'acc_browser', kind: 'session', expires_at: null, created_at: '2026-11-01T00:00:00Z' },
-  ],
-  keys: [
-    { id: 'key_laptop', name: 'My laptop', prefix: 'sk-phantom-9f2a', is_active: true, spent_usd: 8.42, limit_usd: 25, budget_usd: null, rate_usd_per_min: null, period_days: null, expires_at: '2027-12-01T00:00:00Z' },
-  ],
-  charges: Array.from({ length: 30 }, (_, index) => ({
-    model: 'phantom',
-    why: index % 2 ? 'hard task' : null,
-    prompt_tokens: 100 + index,
-    completion_tokens: 50,
-    cost_usd: 0.01,
-    created_at: `2026-12-${String(30 - index).padStart(2, '0')}T10:00:00Z`,
-  })),
-};
+let agent: Awaited<ReturnType<typeof connectAgent>>;
+beforeEach(async () => (agent = await connectAgent()));
+afterEach(() => agent.close());
 
-const SPEND_REPORT = {
-  scope: 'workspace',
-  from: '2026-12-01',
-  to: '2026-12-15',
-  total: { calls: 3, spent_usd: 1, prompt_tokens: 300, completion_tokens: 150 },
-  keys: [],
-  models: [],
-  days: [],
-  routing: { available: false },
-};
+const READS_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+const fileText = (topic: TopicId) => readFileSync(new URL(`${topic}.md`, TOPICS_FOLDER), 'utf8');
+const topicFilesOnDisk = () =>
+  readdirSync(fileURLToPath(TOPICS_FOLDER))
+    .filter((name) => name.endsWith('.md'))
+    .map((name) => name.slice(0, -'.md'.length))
+    .sort();
+const answerOf = (reply: ProtocolReply) => reply.result as ToolAnswer;
+const listing = async () => answerOf(await agent.callTool('phantom_list_topics')).structuredContent as Listing;
+const readTool = async () => (await agent.listTools()).find((tool) => tool.name === 'phantom_read_topic')!;
 
-const realFetch = globalThis.fetch;
-afterEach(async () => {
-  await closeAllAgents();
-  globalThis.fetch = realFetch;
-  cleanDirs();
-});
-
-function standInWorkspace(answers: Record<string, unknown>) {
-  const env = tenv();
-  saveManagementSession(env, BASE, { workspaceId: 'ws_1', managementToken: 'management-token' });
-  const workspaceUrl = `${BASE}/workspaces/ws_1`;
-  const calls: RecordedCall[] = [];
-  stubFetch((url, init) => {
-    const method = init.method ?? 'GET';
-    const path = url.slice(workspaceUrl.length);
-    calls.push({ method, path, body: init.body === undefined ? undefined : JSON.parse(String(init.body)) });
-    const answer = answers[`${method} ${path}`];
-    if (answer === undefined) return json({ error: { code: 'not_found', message: 'Key not found.' } }, 404);
-    if (answer instanceof PhantomApiError) return json({ error: { code: answer.code, message: answer.message } }, answer.status);
-    if (answer instanceof Response) return answer.clone();
-    return json(answer);
-  });
-  return { workspace: workspaceClientFromSavedSession(env, BASE), calls };
-}
-
-describe('the tool list', () => {
-  it('has one tool for each thing the dashboard does, each with a description and all four hints', async () => {
-    const agent = await connectAgent(standInWorkspace({}).workspace);
+describe('the tools', () => {
+  it('are phantom_list_topics and phantom_read_topic, and both only read', async () => {
     const tools = await agent.listTools();
-    expect(tools.map((tool) => tool.name).sort()).toEqual([
-      'phantom_create_key',
-      'phantom_delete_workspace',
-      'phantom_get_balance',
-      'phantom_get_billing_link',
-      'phantom_get_spend',
-      'phantom_list_keys',
-      'phantom_list_management_access',
-      'phantom_list_recent_usage',
-      'phantom_revoke_key',
-      'phantom_revoke_management_access',
-      'phantom_rotate_key',
-      'phantom_update_key_controls',
-    ]);
-    for (const tool of tools) {
-      expect(tool.description, tool.name).toBeTruthy();
-      expect(Object.keys(tool.annotations ?? {}).sort(), tool.name).toEqual(['destructiveHint', 'idempotentHint', 'openWorldHint', 'readOnlyHint']);
+    expect(tools.map((tool) => tool.name).sort()).toEqual(['phantom_list_topics', 'phantom_read_topic']);
+    for (const tool of tools) expect(tool.annotations, tool.name).toEqual(READS_ONLY);
+  });
+
+  it('list the topics phantom_read_topic accepts and topics/ holds, no more and no fewer', async () => {
+    const listed = (await listing()).topics.map((entry) => entry.topic);
+    const accepted = (await readTool()).inputSchema.properties?.topic?.enum ?? [];
+    expect(listed).toEqual([...TOPIC_IDS]);
+    expect([...accepted].sort()).toEqual([...TOPIC_IDS].sort());
+    expect(topicFilesOnDisk()).toEqual([...TOPIC_IDS].sort());
+  });
+
+  it('list each topic with the title and summary its file opens with', async () => {
+    for (const entry of (await listing()).topics) {
+      const [titleLine, , summaryLine] = fileText(entry.topic as TopicId).split('\n');
+      expect(titleLine).toBe(`# ${entry.title}`);
+      expect(summaryLine).toBe(entry.summary);
     }
   });
 
-  it('makes no promise about what Phantom stores, because people who turn on Improve AI model have prompt and completion text stored', async () => {
-    const agent = await connectAgent(standInWorkspace({}).workspace);
-    for (const tool of await agent.listTools()) {
-      expect(tool.description, tool.name).not.toMatch(/never stored|not stored|never store/i);
+  it('name every topic in the phantom_read_topic description', async () => {
+    const description = (await readTool()).description ?? '';
+    for (const topic of TOPIC_IDS) expect(description).toContain(`${topic}:`);
+  });
+
+  it('return each topic file as it is, and the same answer when called again', async () => {
+    for (const topic of TOPIC_IDS) {
+      const first = answerOf(await agent.callTool('phantom_read_topic', { topic }));
+      expect(first.isError, topic).toBeFalsy();
+      expect(first.content).toEqual([{ type: 'text', text: fileText(topic) }]);
+      expect(answerOf(await agent.callTool('phantom_read_topic', { topic }))).toEqual(first);
     }
+    expect(answerOf(await agent.callTool('phantom_list_topics'))).toEqual(answerOf(await agent.callTool('phantom_list_topics')));
   });
 
-  it('marks exactly the tools that destroy something as destructive, so a client asks before running them', async () => {
-    const agent = await connectAgent(standInWorkspace({}).workspace);
-    const tools = await agent.listTools();
-    const destructive = tools.filter((tool) => tool.annotations?.destructiveHint).map((tool) => tool.name).sort();
-    expect(destructive).toEqual(['phantom_delete_workspace', 'phantom_revoke_key', 'phantom_revoke_management_access', 'phantom_rotate_key']);
-    const readOnly = tools.filter((tool) => tool.annotations?.readOnlyHint).map((tool) => tool.name).sort();
-    expect(readOnly).toEqual(['phantom_get_balance', 'phantom_get_spend', 'phantom_list_keys', 'phantom_list_management_access', 'phantom_list_recent_usage']);
-  });
-});
-
-describe('reading', () => {
-  it('reads the balance', async () => {
-    const { workspace } = standInWorkspace({ 'GET ': WORKSPACE });
-    const answer = await (await connectAgent(workspace)).callTool('phantom_get_balance');
-    expect(answer.structuredContent).toEqual({ workspace_name: 'Connor', balance_usd: 12.5, held_usd: 0.25, billing_state: 'active', account_linked: true });
-  });
-
-  it('lists keys with their ids and limits and without a secret', async () => {
-    const { workspace } = standInWorkspace({ 'GET ': WORKSPACE });
-    const answer = await (await connectAgent(workspace)).callTool('phantom_list_keys');
-    expect(answer.structuredContent).toEqual({
-      keys: [
-        { key_id: 'key_laptop', name: 'My laptop', prefix: 'sk-phantom-9f2a', is_active: true, spent_usd: 8.42, limit_usd: 25, budget_usd: null, period_days: null, rate_usd_per_min: null, expires_at: '2027-12-01T00:00:00Z' },
-      ],
-    });
-    expect(answer.content[0].text).not.toMatch(/api_key|sk-phantom-[0-9a-f]{20}/);
-  });
-
-  it('reads spend for a range, and for this month when none is given', async () => {
-    const { workspace, calls } = standInWorkspace({ 'GET /spend?from=2026-12-01&to=2026-12-15': SPEND_REPORT, 'GET /spend': SPEND_REPORT });
-    const agent = await connectAgent(workspace);
-    expect((await agent.callTool('phantom_get_spend', { from: '2026-12-01', to: '2026-12-15' })).structuredContent).toEqual(SPEND_REPORT);
-    await agent.callTool('phantom_get_spend');
-    expect(calls.map((call) => call.path)).toEqual(['/spend?from=2026-12-01&to=2026-12-15', '/spend']);
-  });
-
-  it('lists the newest requests first, 20 by default and as many as asked up to 50', async () => {
-    const { workspace } = standInWorkspace({ 'GET ': WORKSPACE });
-    const agent = await connectAgent(workspace);
-    const fewer = (await agent.callTool('phantom_list_recent_usage')).structuredContent as { requests: { at: string }[]; shown: number; available: number };
-    expect(fewer.shown).toBe(20);
-    expect(fewer.available).toBe(30);
-    expect(fewer.requests[0].at).toBe('2026-12-30T10:00:00Z');
-    const all = (await agent.callTool('phantom_list_recent_usage', { limit: 50 })).structuredContent as { shown: number };
-    expect(all.shown).toBe(30);
-  });
-
-  it('lists management access with ids, leaving out a browser session the dashboard keeps for /keys', async () => {
-    const { workspace } = standInWorkspace({ 'GET ': WORKSPACE });
-    const answer = await (await connectAgent(workspace)).callTool('phantom_list_management_access');
-    expect((answer.structuredContent as { access: { access_id: string }[] }).access.map((entry) => entry.access_id)).toEqual(['acc_device']);
-    const guest = standInWorkspace({ 'GET ': { ...WORKSPACE, account_linked: false } });
-    const guestAnswer = await (await connectAgent(guest.workspace)).callTool('phantom_list_management_access');
-    expect((guestAnswer.structuredContent as { access: { access_id: string }[] }).access.map((entry) => entry.access_id)).toEqual(['acc_device', 'acc_browser']);
+  it('refuse a topic outside the list, then keep answering', async () => {
+    const notATopic = fc.string({ maxLength: 40 }).filter((text) => !(TOPIC_IDS as readonly string[]).includes(text));
+    await fc.assert(
+      fc.asyncProperty(notATopic, async (topic) => {
+        const reply = await agent.callTool('phantom_read_topic', { topic });
+        expect(reply.error !== undefined || answerOf(reply).isError === true, JSON.stringify(reply)).toBe(true);
+        expect((await listing()).topics).toHaveLength(TOPIC_IDS.length);
+      }),
+    );
   });
 });
 
-describe('keys', () => {
-  it('creates a key and hands the agent its secret, with a name and a limit', async () => {
-    const { workspace, calls } = standInWorkspace({ 'POST /keys': { api_key: 'sk-phantom-brandnew', key_id: 'key_ci', key_name: 'CI' } });
-    const answer = await (await connectAgent(workspace)).callTool('phantom_create_key', { name: 'CI', limit_usd: 5 });
-    expect(calls).toEqual([{ method: 'POST', path: '/keys', body: { name: 'CI', limit_usd: 5 } }]);
-    expect(answer.structuredContent).toMatchObject({ api_key: 'sk-phantom-brandnew', key_id: 'key_ci', key_name: 'CI' });
-    expect(answer.content[0].text).toContain('sk-phantom-brandnew');
-  });
-
-  it('creates a key with no limit when none is given', async () => {
-    const { workspace, calls } = standInWorkspace({ 'POST /keys': { api_key: 'sk-phantom-x', key_id: 'key_x', key_name: 'API key' } });
-    await (await connectAgent(workspace)).callTool('phantom_create_key');
-    expect(calls[0].body).toEqual({ limit_usd: null });
-  });
-
-  it('changes only what it is given, and null removes a limit', async () => {
-    const { workspace, calls } = standInWorkspace({ 'PATCH /keys/key_laptop': { updated: true } });
-    const agent = await connectAgent(workspace);
-    await agent.callTool('phantom_update_key_controls', { key_id: 'key_laptop', limit_usd: null, budget_usd: 10, period_days: 30 });
-    expect(calls[0].body).toEqual({ limit_usd: null, budget_usd: 10, period_days: 30 });
-  });
-
-  it('refuses a change that changes nothing, and says what to send', async () => {
-    const { workspace, calls } = standInWorkspace({});
-    const answer = await (await connectAgent(workspace)).callTool('phantom_update_key_controls', { key_id: 'key_laptop' });
-    expect(answer.isError).toBe(true);
-    expect(answer.content[0].text).toContain('Send at least one of');
-    expect(calls).toEqual([]);
-  });
-
-  it('rotates a key and returns the new secret', async () => {
-    const { workspace, calls } = standInWorkspace({ 'POST /keys/key_laptop': { api_key: 'sk-phantom-rotated', key_id: 'key_new' } });
-    const answer = await (await connectAgent(workspace)).callTool('phantom_rotate_key', { key_id: 'key_laptop' });
-    expect(calls).toEqual([{ method: 'POST', path: '/keys/key_laptop', body: { action: 'rotate' } }]);
-    expect(answer.structuredContent).toMatchObject({ api_key: 'sk-phantom-rotated' });
-  });
-
-  it('revokes a key', async () => {
-    const { workspace, calls } = standInWorkspace({ 'DELETE /keys/key_laptop': { revoked: true } });
-    const answer = await (await connectAgent(workspace)).callTool('phantom_revoke_key', { key_id: 'key_laptop' });
-    expect(calls).toEqual([{ method: 'DELETE', path: '/keys/key_laptop', body: undefined }]);
-    expect(answer.structuredContent).toEqual({ revoked: true, key_id: 'key_laptop' });
-  });
-
-  it('escapes a key id so it cannot reach another path', async () => {
-    const { workspace, calls } = standInWorkspace({});
-    await (await connectAgent(workspace)).callTool('phantom_revoke_key', { key_id: '../billing/portal' });
-    expect(calls[0].path).toBe('/keys/..%2Fbilling%2Fportal');
-  });
-});
-
-describe('billing, access and deleting', () => {
-  it('gets the Stripe link for each purpose', async () => {
-    const { workspace, calls } = standInWorkspace({
-      'POST /billing/start': { checkout_url: 'https://checkout.stripe.test/c' },
-      'POST /billing/portal': { portal_url: 'https://billing.stripe.test/p' },
-    });
-    const agent = await connectAgent(workspace);
-    expect((await agent.callTool('phantom_get_billing_link', { purpose: 'add_payment_method' })).structuredContent).toEqual({ purpose: 'add_payment_method', url: 'https://checkout.stripe.test/c' });
-    expect((await agent.callTool('phantom_get_billing_link', { purpose: 'manage_billing' })).structuredContent).toEqual({ purpose: 'manage_billing', url: 'https://billing.stripe.test/p' });
-    expect(calls.map((call) => call.path)).toEqual(['/billing/start', '/billing/portal']);
-  });
-
-  it('revokes one management access, and refuses a browser session the dashboard keeps for /keys', async () => {
-    const { workspace, calls } = standInWorkspace({ 'GET ': WORKSPACE, 'DELETE /access/acc_device': { revoked: true } });
-    const agent = await connectAgent(workspace);
-    await agent.callTool('phantom_revoke_management_access', { access_id: 'acc_device' });
-    expect(calls[1]).toEqual({ method: 'DELETE', path: '/access/acc_device', body: undefined });
-    const browser = await agent.callTool('phantom_revoke_management_access', { access_id: 'acc_browser' });
-    expect(browser.isError).toBe(true);
-    expect(browser.content[0].text).toMatch(/browser session.*\/keys/);
-  });
-
-  it('deletes the workspace only when the name confirms it', async () => {
-    const { workspace, calls } = standInWorkspace({ 'GET ': WORKSPACE, 'DELETE ': { deleted: true } });
-    const agent = await connectAgent(workspace);
-    const refused = await agent.callTool('phantom_delete_workspace', { name: 'Wrong workspace' });
-    expect(refused.isError).toBe(true);
-    const answer = await agent.callTool('phantom_delete_workspace', { name: 'Connor' });
-    expect(calls.filter((call) => call.method === 'DELETE')).toEqual([{ method: 'DELETE', path: '', body: undefined }]);
-    expect(answer.structuredContent).toEqual({ deleted: true });
-  });
-});
-
-describe('failures', () => {
-  it("gives the server's sentence back as an error result the agent can read", async () => {
-    const refusal = new PhantomApiError(409, '409', 'This workspace still has credit. Spend or refund it first.');
-    const { workspace } = standInWorkspace({ 'GET ': WORKSPACE, 'DELETE ': refusal });
-    const answer = await (await connectAgent(workspace)).callTool('phantom_delete_workspace', { name: 'Connor' });
-    expect(answer.isError).toBe(true);
-    expect(answer.content[0].text).toBe('This workspace still has credit. Spend or refund it first.');
-  });
-
-  it('falls back to the billing portal when a workspace that already bills asks to add a card', async () => {
-    const busy = new PhantomApiError(409, 'already_billing', 'This workspace already bills.');
-    const { workspace, calls } = standInWorkspace({ 'POST /billing/start': busy, 'POST /billing/portal': { portal_url: 'https://billing.stripe.test/p' } });
-    const answer = await (await connectAgent(workspace)).callTool('phantom_get_billing_link', { purpose: 'add_payment_method' });
-    expect(answer.structuredContent).toEqual({ purpose: 'manage_billing', url: 'https://billing.stripe.test/p' });
-    expect(calls.map((call) => call.path)).toEqual(['/billing/start', '/billing/portal']);
-  });
-
-  it('refuses an argument the schema does not allow before calling the workspace', async () => {
-    const { workspace, calls } = standInWorkspace({});
-    const agent = await connectAgent(workspace);
-    expect((await agent.callTool('phantom_create_key', { limit_usd: -5 })).isError).toBe(true);
-    expect((await agent.callTool('phantom_get_spend', { from: 'last week' })).isError).toBe(true);
-    expect((await agent.callTool('phantom_list_recent_usage', { limit: 500 })).isError).toBe(true);
-    expect(calls).toEqual([]);
-  });
-});
-
-const htmlPageHoldingASecret = new Response('<html>Sign in. sk-phantom-leaked-from-page</html>', { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
-
-const SUCCESS_ANSWERS_THAT_ARE_NOT_DATA = [
-  { label: 'an HTML page', answer: htmlPageHoldingASecret, named: ['HTTP 200', 'text/html'] },
-  { label: 'an empty body', answer: new Response('', { status: 200 }), named: ['HTTP 200'] },
-  { label: 'JSON null', answer: json(null), named: ['HTTP 200', 'application/json'] },
-  { label: 'a JSON object without the promised fields', answer: json({}), named: ['HTTP 200', 'application/json'] },
-];
-
-const EVERY_TOOL_CALL: { tool: string; args: Record<string, unknown>; answeredBy: string; answeredFirst?: Record<string, unknown> }[] = [
-  { tool: 'phantom_get_balance', args: {}, answeredBy: 'GET ' },
-  { tool: 'phantom_list_keys', args: {}, answeredBy: 'GET ' },
-  { tool: 'phantom_create_key', args: { name: 'CI' }, answeredBy: 'POST /keys' },
-  { tool: 'phantom_update_key_controls', args: { key_id: 'key_laptop', name: 'Laptop' }, answeredBy: 'PATCH /keys/key_laptop' },
-  { tool: 'phantom_rotate_key', args: { key_id: 'key_laptop' }, answeredBy: 'POST /keys/key_laptop' },
-  { tool: 'phantom_revoke_key', args: { key_id: 'key_laptop' }, answeredBy: 'DELETE /keys/key_laptop' },
-  { tool: 'phantom_get_spend', args: {}, answeredBy: 'GET /spend' },
-  { tool: 'phantom_list_recent_usage', args: {}, answeredBy: 'GET ' },
-  { tool: 'phantom_get_billing_link', args: { purpose: 'add_payment_method' }, answeredBy: 'POST /billing/start' },
-  { tool: 'phantom_get_billing_link', args: { purpose: 'manage_billing' }, answeredBy: 'POST /billing/portal' },
-  { tool: 'phantom_list_management_access', args: {}, answeredBy: 'GET ' },
-  { tool: 'phantom_revoke_management_access', args: { access_id: 'acc_device' }, answeredBy: 'DELETE /access/acc_device', answeredFirst: { 'GET ': WORKSPACE } },
-  { tool: 'phantom_delete_workspace', args: { name: 'Connor' }, answeredBy: 'DELETE ', answeredFirst: { 'GET ': WORKSPACE } },
-];
-
-describe.each(EVERY_TOOL_CALL)('$tool $args when a success answer is not the data it promises', ({ tool, args, answeredBy, answeredFirst }) => {
-  it.each(SUCCESS_ANSWERS_THAT_ARE_NOT_DATA)('fails on $label, naming the status and content type but not the body', async ({ answer, named }) => {
-    const { workspace } = standInWorkspace({ ...answeredFirst, [answeredBy]: answer });
-    const result = await (await connectAgent(workspace)).callTool(tool, args);
-    expect(result.isError).toBe(true);
-    expect(result.structuredContent).toBeUndefined();
-    for (const part of named) expect(result.content[0].text).toContain(part);
-    expect(result.content[0].text).not.toMatch(/sk-phantom-leaked|shown once/);
-  });
-});
-
-describe('answers that need a specific sentence', () => {
-  it('names the missing api_key when a created key comes back without its secret', async () => {
-    const { workspace } = standInWorkspace({ 'POST /keys': { key_id: 'key_ci', key_name: 'CI' } });
-    const result = await (await connectAgent(workspace)).callTool('phantom_create_key', { name: 'CI' });
-    expect(result.isError).toBe(true);
-    expect(result.content[0].text).toContain('api_key');
-  });
-
-  it('says to sign out and sign in again when the server no longer accepts the management sign-in', async () => {
-    const refused = json({ error: 'This sign-in no longer works. Sign in again: run `phantom login` in the CLI, or sign in on /keys.' }, 401);
-    const { workspace } = standInWorkspace({ 'GET ': refused });
-    const result = await (await connectAgent(workspace)).callTool('phantom_get_balance');
-    expect(result.isError).toBe(true);
-    expect(result.content[0].text).toContain('phantom logout, then phantom login');
-  });
-
-  it('calls a plain-text 429 a rate limit, not a wrong PHANTOM_BASE_URL', async () => {
-    const limited = new Response('Too Many Requests', { status: 429, headers: { 'content-type': 'text/plain' } });
-    const { workspace } = standInWorkspace({ 'GET ': limited });
-    const result = await (await connectAgent(workspace)).callTool('phantom_get_balance');
-    expect(result.isError).toBe(true);
-    expect(result.content[0].text).toContain('HTTP 429');
-    expect(result.content[0].text).not.toContain('PHANTOM_BASE_URL');
+describe('the topics', () => {
+  it('point to other topics only by ids that exist', () => {
+    for (const topic of TOPIC_IDS) {
+      for (const [, named] of fileText(topic).matchAll(/topic `([^`]+)`/g)) expect(TOPIC_IDS, `topics/${topic}.md names ${named}`).toContain(named);
+    }
   });
 });
