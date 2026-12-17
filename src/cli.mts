@@ -1,4 +1,3 @@
-// docs: The phantom-mcp command: starts the stdio MCP server and prints a refused sign-in to stderr only
 import { CliError } from './core/errors.mts';
 import { servePhantomMcp } from './serve.mts';
 
