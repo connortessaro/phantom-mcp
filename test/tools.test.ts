@@ -92,6 +92,13 @@ describe('the tool list', () => {
     }
   });
 
+  it('makes no promise about what Phantom stores, because people who turn on Improve AI model have prompt and completion text stored', async () => {
+    const agent = await connectAgent(standInWorkspace({}).workspace);
+    for (const tool of await agent.listTools()) {
+      expect(tool.description, tool.name).not.toMatch(/never stored|not stored|never store/i);
+    }
+  });
+
   it('marks exactly the tools that destroy something as destructive, so a client asks before running them', async () => {
     const agent = await connectAgent(standInWorkspace({}).workspace);
     const tools = await agent.listTools();
