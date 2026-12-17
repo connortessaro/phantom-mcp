@@ -1,4 +1,3 @@
-// docs: Proof that a tool only sends the requests its own purpose needs. Over generated calls to every tool, with ids built to break out of a URL (".", "..", percent-encoded dots, slashes, "?", "#", lone surrogates), each request is checked as fetch normalizes it, because ".." is resolved before anything leaves the machine. An id stays one path segment and decodes back to itself, a well-formed id that is not a dot segment always reaches the server, and no tool can reach the workspace or another tool's route through an id
 import fc from 'fast-check';
 import { afterEach, describe, expect, it } from 'vitest';
 import { closeAllAgents, connectAgent } from '../helpers/agent.ts';

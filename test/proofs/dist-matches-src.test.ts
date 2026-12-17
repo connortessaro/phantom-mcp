@@ -1,4 +1,3 @@
-// docs: Proof that the committed dist/ is what src/ builds to, file for file and byte for byte, with no stale file left over. The Phantom CLI installs this package from a git commit and does not build it, so a src change whose dist/ was not rebuilt would ship the old behavior
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

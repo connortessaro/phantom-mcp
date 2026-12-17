@@ -1,4 +1,3 @@
-// docs: The calls phantom mcp makes to the workspace API (/v1/workspaces/<id>/...), the same ones the dashboard makes, with the management token phantom login saved as the Bearer credential. `workspaceClientFromSavedSession` stops with the sign-in-again sentence when there is no usable saved session. The types are the parts of the workspace the tools read
 import * as z from 'zod/v4';
 import { readManagementSession } from "../agents/management-session.mjs";
 import { PhantomApiError, die } from "../core/errors.mjs";

@@ -1,4 +1,3 @@
-// docs: Proof that each tool's annotations tell the truth, because a client decides from them whether to ask the person first. Over generated calls, a tool marked read-only sends only GET, only a tool marked destructive may send DELETE or rotate a key, and a tool marked idempotent sends the same requests when called twice
 import fc from 'fast-check';
 import { afterEach, describe, expect, it } from 'vitest';
 import { closeAllAgents, connectAgent, type ListedTool } from '../helpers/agent.ts';

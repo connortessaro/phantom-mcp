@@ -1,4 +1,3 @@
-// docs: Proof that a request to Phantom's server always ends. With a server that never answers and fake time, for every deadline from 1 ms to 60 s the call is still pending one millisecond before it and has failed with the request_timeout sentence at it, the default is 30 s, no timer is left behind after a call ends, and a caller's own abort is passed on as that abort, not as a timeout
 import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CliError } from '../../src/core/errors.mts';
