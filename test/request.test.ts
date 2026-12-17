@@ -1,4 +1,3 @@
-// docs: How request (src/core/request.mts) reports a network that will not connect: the same network_error and plain sentence whether fetch failed the way Node reports it (TypeError "fetch failed" with a coded cause) or the way Bun reports it (a TypeError that carries the code itself)
 import { afterEach, describe, expect, it } from 'vitest';
 import * as z from 'zod/v4';
 import { request } from '../src/core/request.mts';

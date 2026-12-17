@@ -1,4 +1,3 @@
-// docs: Serves the Phantom dashboard tools over the Model Context Protocol on stdin and stdout, using the management session phantom login saved. Nothing else prints to stdout because stdout belongs to the protocol
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import type { Env } from './core/state.mts';
 import { createPhantomMcpServer } from './mcp/tools.mts';
