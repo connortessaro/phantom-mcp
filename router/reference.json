@@ -1,6 +1,6 @@
 {
-  "router": "a54b9baaaa28f772857596986007d500bd270b3f",
-  "cli": "cade16887e670bd9f2cff12ed5b11a1ee8f1e347",
+  "router": "aa36ece184b2541e956de496732535a131a4cec3",
+  "cli": "ae79946b38beae189468cab2ffbf6d202fee0567",
   "presets": {
     "balanced": {
       "confidenceThreshold": 0.5,
@@ -18,5 +18,5 @@
       "capableHoldTurns": 8
     }
   },
-  "sha256": "34f98ded3cbdb5af8764d1fb9394a4c05cf0dac34694e86e2b0364c993285cc5"
+  "sha256": "892b9e570b50a5db35f835437bab6ed3a8757c227c1c33eb5b21ca99ac01b82e"
 }
