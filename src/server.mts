@@ -1,6 +1,6 @@
 import { McpServer, type CallToolResult } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
-import { TOPIC_IDS, type Topic, type TopicId } from './topics.mts';
+import { firstSentenceOf, TOPIC_IDS, type Topic, type TopicId } from './topics.mts';
 import { VERSION } from './version.mts';
 
 const READS_BUNDLED_TEXT = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
@@ -11,7 +11,7 @@ const TopicListSchema = z.object({
 
 export function createPhantomInfoServer(topics: Readonly<Record<TopicId, Topic>>): McpServer {
   const listing = { topics: TOPIC_IDS.map((topic) => ({ topic, title: topics[topic].title, summary: topics[topic].summary })) };
-  const topicIdsWithTitles = listing.topics.map(({ topic, title }) => `${topic}: ${title}.`).join(' ');
+  const topicIdsWithFirstSentences = listing.topics.map(({ topic, summary }) => `${topic}: ${firstSentenceOf(summary)}`).join(' ');
   const server = new McpServer({ name: 'phantom', version: VERSION });
 
   server.registerTool(
@@ -30,7 +30,7 @@ export function createPhantomInfoServer(topics: Readonly<Record<TopicId, Topic>>
     'phantom_read_topic',
     {
       title: 'Read a PHANTOM topic',
-      description: `Read one topic about PHANTOM as Markdown. ${topicIdsWithTitles}`,
+      description: `Read one topic about PHANTOM as Markdown. ${topicIdsWithFirstSentences}`,
       inputSchema: z.object({ topic: z.enum(TOPIC_IDS).describe('A topic id from phantom_list_topics.') }).strict(),
       annotations: READS_BUNDLED_TEXT,
     },

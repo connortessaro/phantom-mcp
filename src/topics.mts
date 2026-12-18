@@ -23,3 +23,11 @@ export function readTopics(): Readonly<Record<TopicId, Topic>> {
   // TOPIC_IDS lists every TopicId, so the record holds a topic for each id.
   return Object.fromEntries(TOPIC_IDS.map((topic) => [topic, readTopic(topic)])) as Record<TopicId, Topic>;
 }
+
+// The text up to and including the first period that comes before a space or ends the text.
+const FIRST_SENTENCE = /^.*?\.(?= |$)/s;
+
+// Returns an empty string when no period qualifies.
+export function firstSentenceOf(text: string): string {
+  return FIRST_SENTENCE.exec(text)?.[0] ?? '';
+}

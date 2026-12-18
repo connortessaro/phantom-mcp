@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { TOPIC_IDS, TOPICS_FOLDER, type TopicId } from '../src/topics.mts';
+import { firstSentenceOf, TOPIC_IDS, TOPICS_FOLDER, type TopicId } from '../src/topics.mts';
 import { connectAgent, type ProtocolReply, type ToolAnswer } from './helpers/agent.ts';
 
 type Listing = { topics: { topic: string; title: string; summary: string }[] };
@@ -43,13 +43,13 @@ describe('the tools', () => {
     expect(topicFilesOnDisk()).toEqual([...TOPIC_IDS].sort());
   });
 
-  it('list each topic with the title and summary its file opens with, and name it by that title in phantom_read_topic', async () => {
+  it('list each topic with the title and summary its file opens with, and give its first sentence in phantom_read_topic', async () => {
     const readDescription = (await readTool()).description ?? '';
     for (const entry of (await listing()).topics) {
       const [titleLine, , summaryLine] = fileText(entry.topic as TopicId).split('\n');
       expect(titleLine).toBe(`# ${entry.title}`);
       expect(summaryLine).toBe(entry.summary);
-      expect(readDescription).toContain(`${entry.topic}: ${entry.title}.`);
+      expect(readDescription).toContain(`${entry.topic}: ${firstSentenceOf(entry.summary)}`);
     }
   });
 
