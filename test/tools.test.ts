@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { TOPIC_IDS, TOPICS_FOLDER, type TopicId } from '../src/topics.mts';
+import { firstSentenceOf, TOPIC_IDS, TOPICS_FOLDER, type TopicId } from '../src/topics.mts';
 import { connectAgent, type ProtocolReply, type ToolAnswer } from './helpers/agent.ts';
 
 type Listing = { topics: { topic: string; title: string; summary: string }[] };
@@ -21,6 +21,12 @@ const topicFilesOnDisk = () =>
 const answerOf = (reply: ProtocolReply) => reply.result as ToolAnswer;
 const listing = async () => answerOf(await agent.callTool('phantom_list_topics')).structuredContent as Listing;
 const readTool = async () => (await agent.listTools()).find((tool) => tool.name === 'phantom_read_topic')!;
+const README = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+const firstCellsOfReadmeTableUnder = (heading: string) => {
+  const section = README.split(/^## /m).find((part) => part.startsWith(`${heading}\n`));
+  if (section === undefined) throw new Error(`README.md has no "## ${heading}" section.`);
+  return [...section.matchAll(/^\| `([^`]+)` \|/gm)].map(([, firstCell]) => firstCell);
+};
 
 describe('the tools', () => {
   it('are phantom_list_topics and phantom_read_topic, and both only read', async () => {
@@ -37,17 +43,14 @@ describe('the tools', () => {
     expect(topicFilesOnDisk()).toEqual([...TOPIC_IDS].sort());
   });
 
-  it('list each topic with the title and summary its file opens with', async () => {
+  it('list each topic with the title and summary its file opens with, and give its first sentence in phantom_read_topic', async () => {
+    const readDescription = (await readTool()).description ?? '';
     for (const entry of (await listing()).topics) {
       const [titleLine, , summaryLine] = fileText(entry.topic as TopicId).split('\n');
       expect(titleLine).toBe(`# ${entry.title}`);
       expect(summaryLine).toBe(entry.summary);
+      expect(readDescription).toContain(`${entry.topic}: ${firstSentenceOf(entry.summary)}`);
     }
-  });
-
-  it('name every topic in the phantom_read_topic description', async () => {
-    const description = (await readTool()).description ?? '';
-    for (const topic of TOPIC_IDS) expect(description).toContain(`${topic}:`);
   });
 
   it('return each topic file as it is, and the same answer when called again', async () => {
@@ -75,7 +78,14 @@ describe('the tools', () => {
 describe('the topics', () => {
   it('point to other topics only by ids that exist', () => {
     for (const topic of TOPIC_IDS) {
-      for (const [, named] of fileText(topic).matchAll(/topic `([^`]+)`/g)) expect(TOPIC_IDS, `topics/${topic}.md names ${named}`).toContain(named);
+      for (const [, named] of fileText(topic).matchAll(/topic `([^`]+)`/gi)) expect(TOPIC_IDS, `topics/${topic}.md names ${named}`).toContain(named);
     }
+  });
+});
+
+describe('the README', () => {
+  it('lists every tool and topic in order, no more and no fewer', async () => {
+    expect(firstCellsOfReadmeTableUnder('Tools')).toEqual((await agent.listTools()).map((tool) => tool.name));
+    expect(firstCellsOfReadmeTableUnder('Topics')).toEqual([...TOPIC_IDS]);
   });
 });

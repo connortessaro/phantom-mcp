@@ -36,11 +36,3 @@ You don't need a PHANTOM account. PHANTOM costs nothing extra: you pay your prov
 | [connortessaro/phantom-mcp](https://github.com/connortessaro/phantom-mcp) | Apache-2.0 | This information server |
 
 PHANTOM's server code is private. It runs a copy of the open router, plus a check for words that say the last try failed (topic `request-flow`).
-
-## Other topics
-
-- `router`: how the score works, the sensitivity presets, overrides and the Frontier hold
-- `request-flow`: one request from your agent to your provider, and what each reason means
-- `cli`: install, the workspace, commands and environment variables
-- `api`: the routes the CLI calls on PHANTOM
-- `privacy`: where your keys, logs and shared traces go

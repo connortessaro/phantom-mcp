@@ -5,9 +5,12 @@ import { fileURLToPath } from 'node:url';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { TOPIC_IDS } from '../src/topics.mts';
+import { VERSION } from '../src/version.mts';
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BUILT_CLI = path.join(PACKAGE_ROOT, 'dist/cli.mjs');
+const textAt = (relativePath: string) => readFileSync(path.join(PACKAGE_ROOT, relativePath), 'utf8');
+const jsonAt = (relativePath: string): unknown => JSON.parse(textAt(relativePath));
 const PROCESS_RUNS = 8;
 const PROCESS_TIMEOUT_MS = 60_000;
 const FIRST_CALL_ID = 1000;
@@ -95,7 +98,24 @@ describe('the package', () => {
     expect(shipped).toContain('dist/cli.mjs');
     for (const topic of TOPIC_IDS) expect(shipped).toContain(`topics/${topic}.md`);
     expect(readFileSync(BUILT_CLI, 'utf8').split('\n')[0]).toBe('#!/usr/bin/env node');
-    const manifest = JSON.parse(readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8')) as { bin: Record<string, string> };
+    const manifest = jsonAt('package.json') as { bin: Record<string, string> };
     expect(Object.values(manifest.bin)).toEqual(['dist/cli.mjs']);
+  });
+
+  it('agrees with the plugin and the README on its version, description and launch command', () => {
+    const manifest = jsonAt('package.json') as { version: string };
+    const plugin = jsonAt('plugins/phantom/.claude-plugin/plugin.json') as { name: string; version: string; description: string };
+    const marketplace = jsonAt('.claude-plugin/marketplace.json') as { plugins: { name: string; description: string }[] };
+    const pluginServers = jsonAt('plugins/phantom/.mcp.json') as { mcpServers: Record<string, { command: string; args: string[] }> };
+    const readme = textAt('README.md');
+    const readmeServers = /```json\n(?<json>[^`]*)```/.exec(readme)?.groups?.json;
+    if (readmeServers === undefined) throw new Error('README.md has no ```json block.');
+    const { command, args } = pluginServers.mcpServers.phantom;
+
+    expect(plugin.version, 'plugin.json version').toBe(manifest.version);
+    expect(VERSION, 'src/version.mts').toBe(manifest.version);
+    expect(marketplace.plugins.find((listed) => listed.name === plugin.name)?.description, 'marketplace.json description').toBe(plugin.description);
+    expect(JSON.parse(readmeServers), 'README.md mcpServers block').toEqual(pluginServers);
+    expect(readme, 'README.md setup sentence').toContain(`the command \`${command}\` and the arguments \`${args.join(' ')}\``);
   });
 });

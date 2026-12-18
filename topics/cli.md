@@ -1,6 +1,6 @@
 # The PHANTOM CLI
 
-How to install `phantom`, set up your accounts and tiers, and use its workspace, commands and environment variables. The source is at [connortessaro/phantom-cli](https://github.com/connortessaro/phantom-cli). This topic describes version 1.12.0.
+How to install `phantom`, set up your accounts and tiers, and use its workspace, commands and environment variables. The source is at [connortessaro/phantom-cli](https://github.com/connortessaro/phantom-cli). This topic describes version 1.12.1.
 
 ## Install
 
