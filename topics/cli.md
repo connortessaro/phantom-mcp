@@ -1,4 +1,4 @@
-# The Phantom CLI
+# The PHANTOM CLI
 
 How to install `phantom`, set up your accounts and tiers, and use its workspace, commands and environment variables. The source is at [connortessaro/phantom-cli](https://github.com/connortessaro/phantom-cli). This topic describes version 1.12.0.
 
@@ -17,7 +17,7 @@ The installer puts one file, `phantom`, in `~/.local/bin` on macOS or Linux (arm
 3. Under AGENT, pick an agent and press Enter, or run `phantom pi`, `phantom opencode`, `phantom claude` or `phantom codex`.
 4. Under REPORT, or with `phantom report`, see which tier each request went to and what it cost in tokens and time.
 
-`phantom doctor` checks the setup and says how to fix each problem it finds. You don't sign up: the first time the CLI asks Phantom AI for a tier, it gets a Phantom key for this computer and saves it.
+`phantom doctor` checks the setup and says how to fix each problem it finds. You don't sign up: the first time the CLI asks PHANTOM for a tier, it gets a PHANTOM key for this computer and saves it.
 
 ## The workspace
 
@@ -40,7 +40,7 @@ The installer puts one file, `phantom`, in `~/.local/bin` on macOS or Linux (arm
 | `phantom settings --standard <account>:<model>` | Set a tier from a script, such as `--standard zai:glm-5.4`. `--frontier` sets the other tier |
 | `phantom settings --sensitivity balanced\|conservative\|strict` | How soon a task moves up to Frontier and how long it stays |
 | `phantom settings --log on\|off` | Turn the local request log on or off (on by default) |
-| `phantom settings --improve-ai-model on\|off` | Share traces to improve Phantom (off by default; topic `privacy`) |
+| `phantom settings --improve-ai-model on\|off` | Share traces to improve PHANTOM (off by default; topic `privacy`) |
 | `phantom settings key set <account>` | Save an account's key, typed hidden or read with `--stdin` |
 | `phantom settings key use-keychain <account> --service <name>` | Read a key from a macOS Keychain item you already have, without copying it |
 | `phantom settings key rm <account>` | Forget an account's key |
@@ -52,8 +52,8 @@ The installer puts one file, `phantom`, in `~/.local/bin` on macOS or Linux (arm
 | `phantom report [--since 1h\|1d\|7d\|<date>]` | Sum up saved requests by tier, model and reason |
 | `phantom replay` | Run saved traces through the tier decision again with other settings (topic `request-flow`) |
 | `phantom doctor` | Check this computer's setup |
-| `phantom status` | Check whether Phantom AI is up |
-| `phantom bug`, `phantom feedback` | Report a bug, or send anything else to the Phantom team. The CLI shows you everything it will send first |
+| `phantom status` | Check whether PHANTOM is up |
+| `phantom bug`, `phantom feedback` | Report a bug, or send anything else to the PHANTOM team. The CLI shows you everything it will send first |
 | `phantom docs` | Open the documentation |
 
 `--json` and `--table` choose the output format. `phantom <command> --help` shows a command's flags.
@@ -70,7 +70,7 @@ The CLI sends an account's key only to the address it first used for that provid
 | --- | --- |
 | `PHANTOM_STATE_DIR` | Where the CLI keeps `local.json`, keys and logs (default `~/.config/phantom`) |
 | `PHANTOM_KEYCHAIN` | `0` saves keys in files instead of the macOS Keychain |
-| `PHANTOM_BASE_URL` | Phantom AI's address, `https://` only (default `https://phantom.codes/v1`) |
+| `PHANTOM_BASE_URL` | PHANTOM's address, `https://` only (default `https://phantom.codes/v1`) |
 | `PHANTOM_CATALOG_URL` | Where the models.dev catalog comes from; `off` uses the saved or built-in copy |
 | `PHANTOM_INSTALL_DIR`, `PHANTOM_VERSION` | Where the installer puts `phantom`, and which release it installs |
 | `DO_NOT_TRACK` | Any value but empty or `0` stops all sharing |
@@ -79,4 +79,4 @@ The CLI sends an account's key only to the address it first used for that provid
 
 ## Changes in 1.12.0
 
-Version 1.12.0 removed `phantom login`, `phantom mcp` and the hosted Phantom gateway. The CLI now makes its own Phantom key on first use, and every tier runs on an account you connect. Older guides that mention Phantom credit, billing, workspace keys or `phantom login` describe the retired service.
+Version 1.12.0 removed `phantom login`, `phantom mcp` and the hosted PHANTOM gateway. The CLI now makes its own PHANTOM key on first use, and every tier runs on an account you connect. Older guides that mention PHANTOM credit, billing, workspace keys or `phantom login` describe the retired service.

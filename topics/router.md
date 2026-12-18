@@ -68,7 +68,7 @@ An override skips the score and answers Frontier at every preset. The decision n
 
 After a Frontier pick, the session stays on Frontier for the next two, four or eight requests, depending on the preset. A held request uses one slot and doesn't restart the hold. When the hold runs out, the router scores again. For example, on `balanced`, an out-of-memory error answers Frontier (`override`), the next two requests answer Frontier (`capable_hold`), and the one after that gets scored.
 
-The router keeps holds in memory by session id: at most 10,000 sessions, and it forgets a session after an hour without a request. A request with no session id gets no hold. Phantom AI gives each task its own id (topic `request-flow`).
+The router keeps holds in memory by session id: at most 10,000 sessions, and it forgets a session after an hour without a request. A request with no session id gets no hold. PHANTOM gives each task its own id (topic `request-flow`).
 
 ## Decision sources
 
@@ -93,4 +93,4 @@ await selectAutoWithHold(messages, 'openai_chat', 0, 'balanced') // you carry he
 
 ## Where it comes from
 
-Phantom adapts the stage router from [NVIDIA NeMo Switchyard](https://github.com/NVIDIA-NeMo/Switchyard), under the Apache 2.0 license. The phantom README lists each Switchyard file and what Phantom kept from it.
+PHANTOM adapts the stage router from [NVIDIA NeMo Switchyard](https://github.com/NVIDIA-NeMo/Switchyard), under the Apache 2.0 license. The phantom README lists each Switchyard file and what PHANTOM kept from it.

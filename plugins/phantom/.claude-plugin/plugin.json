@@ -1,9 +1,9 @@
 {
   "name": "phantom",
   "version": "2.0.0",
-  "description": "Ask your agent how Phantom works: its System One model, the tier router, the CLI and the API.",
+  "description": "Ask your agent how PHANTOM works: its System One model, the tier router, the CLI and the API.",
   "author": {
-    "name": "Phantom"
+    "name": "PHANTOM"
   },
   "homepage": "https://phantom.codes",
   "repository": "https://github.com/connortessaro/phantom-mcp",

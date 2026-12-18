@@ -1,14 +1,14 @@
 {
   "name": "phantom",
-  "description": "Phantom plugins for Claude Code",
+  "description": "PHANTOM plugins for Claude Code",
   "owner": {
-    "name": "Phantom"
+    "name": "PHANTOM"
   },
   "plugins": [
     {
       "name": "phantom",
       "source": "./plugins/phantom",
-      "description": "Ask your agent how Phantom works: its System One model, the tier router, the CLI and the API."
+      "description": "Ask your agent how PHANTOM works: its System One model, the tier router, the CLI and the API."
     }
   ]
 }

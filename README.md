@@ -1,6 +1,6 @@
-# Phantom MCP
+# PHANTOM MCP
 
-Phantom MCP lets your coding agent answer questions about Phantom: its System One model, the tier router and its score, how one request travels from your agent to your provider, what each routing reason means, the Phantom CLI, the API the CLI calls, and where your keys and data go.
+PHANTOM MCP lets your coding agent answer questions about PHANTOM: its System One model, the tier router and its score, how one request travels from your agent to your provider, what each routing reason means, the PHANTOM CLI, the API the CLI calls, and where your keys and data go.
 
 The server reads Markdown that ships with it. It makes no network calls, needs no key and saves nothing.
 
@@ -46,12 +46,12 @@ Both tools only read.
 
 | Topic | What it covers |
 | --- | --- |
-| `overview` | What Phantom is, its parts, what you need and where the source lives |
+| `overview` | What PHANTOM is, its parts, what you need and where the source lives |
 | `router` | The tier router: signals, score, sensitivity presets, overrides and the Frontier hold |
 | `request-flow` | One request from your agent to your provider, and every reason code |
 | `cli` | Installing `phantom`, the workspace, commands, accounts and environment variables |
-| `api` | The routes the CLI calls on Phantom AI, and the routes Phantom retired |
-| `privacy` | Where keys live, what Phantom AI sees, the local request log and Improve AI model |
+| `api` | The routes the CLI calls on PHANTOM, and the routes PHANTOM retired |
+| `privacy` | Where keys live, what PHANTOM sees, the local request log and Improve AI model |
 
 The topics live in [`topics/`](topics/).
 
@@ -66,6 +66,6 @@ pnpm build
 
 `npx` runs the committed `dist/` without building it, so commit the rebuilt `dist/` with every change to `src/`. A test fails when `dist/` differs from a fresh build.
 
-When the router, the CLI or Phantom AI's API changes, update the matching file in `topics/`. Write only what Phantom already publishes: the open repositories, the site and the CLI's own help.
+When the router, the CLI or PHANTOM's API changes, update the matching file in `topics/`. Write only what PHANTOM already publishes: the open repositories, the site and the CLI's own help.
 
 Apache-2.0 licensed.
