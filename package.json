@@ -1,7 +1,7 @@
 {
   "name": "@phantomcodes/mcp",
   "version": "2.0.0",
-  "description": "An MCP server that tells a coding agent how Phantom works: its System One model, the tier router, the CLI and the API.",
+  "description": "An MCP server that tells a coding agent how PHANTOM works: its System One model, the tier router, the CLI and the API.",
   "license": "Apache-2.0",
   "homepage": "https://phantom.codes",
   "repository": {
