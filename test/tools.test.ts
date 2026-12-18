@@ -21,6 +21,12 @@ const topicFilesOnDisk = () =>
 const answerOf = (reply: ProtocolReply) => reply.result as ToolAnswer;
 const listing = async () => answerOf(await agent.callTool('phantom_list_topics')).structuredContent as Listing;
 const readTool = async () => (await agent.listTools()).find((tool) => tool.name === 'phantom_read_topic')!;
+const README = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+const firstCellsOfReadmeTableUnder = (heading: string) => {
+  const section = README.split(/^## /m).find((part) => part.startsWith(`${heading}\n`));
+  if (section === undefined) throw new Error(`README.md has no "## ${heading}" section.`);
+  return [...section.matchAll(/^\| `([^`]+)` \|/gm)].map(([, firstCell]) => firstCell);
+};
 
 describe('the tools', () => {
   it('are phantom_list_topics and phantom_read_topic, and both only read', async () => {
@@ -72,7 +78,14 @@ describe('the tools', () => {
 describe('the topics', () => {
   it('point to other topics only by ids that exist', () => {
     for (const topic of TOPIC_IDS) {
-      for (const [, named] of fileText(topic).matchAll(/topic `([^`]+)`/g)) expect(TOPIC_IDS, `topics/${topic}.md names ${named}`).toContain(named);
+      for (const [, named] of fileText(topic).matchAll(/topic `([^`]+)`/gi)) expect(TOPIC_IDS, `topics/${topic}.md names ${named}`).toContain(named);
     }
+  });
+});
+
+describe('the README', () => {
+  it('lists every tool and topic in order, no more and no fewer', async () => {
+    expect(firstCellsOfReadmeTableUnder('Tools')).toEqual((await agent.listTools()).map((tool) => tool.name));
+    expect(firstCellsOfReadmeTableUnder('Topics')).toEqual([...TOPIC_IDS]);
   });
 });
