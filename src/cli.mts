@@ -1,12 +1,7 @@
-import { CliError } from './core/errors.mts';
-import { servePhantomMcp } from './serve.mts';
+#!/usr/bin/env node
+import { serveStdio } from '@modelcontextprotocol/server/stdio';
+import { createPhantomInfoServer } from './server.mts';
+import { readTopics } from './topics.mts';
 
-try {
-  await servePhantomMcp();
-} catch (error) {
-  if (error instanceof CliError) {
-    console.error(`phantom-mcp: ${error.message}`);
-    process.exit(error.exitCode);
-  }
-  throw error;
-}
+const topics = readTopics();
+serveStdio(() => createPhantomInfoServer(topics));

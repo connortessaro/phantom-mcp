@@ -1,6 +1,5 @@
 {
   "compilerOptions": {
-    "declaration": true,
     "target": "es2025",
     "module": "nodenext",
     "moduleResolution": "nodenext",

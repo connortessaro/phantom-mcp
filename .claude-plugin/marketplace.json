@@ -8,7 +8,7 @@
     {
       "name": "phantom",
       "source": "./plugins/phantom",
-      "description": "Manage your Phantom keys, spend and billing by asking your agent."
+      "description": "Ask your agent how Phantom works: its System One model, the tier router, the CLI and the API."
     }
   ]
 }
