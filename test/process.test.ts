@@ -1,10 +1,10 @@
-import { execFileSync, spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { TOPIC_IDS } from '../src/topics.mts';
 import { VERSION } from '../src/version.mts';
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -52,9 +52,9 @@ const handshake = [
 const callLine = (call: Call, id: number) => rpc({ id, method: 'tools/call', params: { name: call.tool, arguments: call.args } });
 
 const anyCall: fc.Arbitrary<Call> = fc.oneof(
-  fc.constant({ tool: 'phantom_list_topics', args: {} }),
-  fc.constantFrom(...TOPIC_IDS).map((topic) => ({ tool: 'phantom_read_topic', args: { topic } })),
-  fc.string({ maxLength: 20 }).map((topic) => ({ tool: 'phantom_read_topic', args: { topic } })),
+  fc.constant({ tool: 'simulate_routing', args: {} }),
+  fc.constantFrom('explain_routing', 'analyze_workload').map((tool) => ({ tool, args: { limit: 5 } })),
+  fc.string({ maxLength: 20 }).map((step) => ({ tool: 'simulate_routing', args: { steps: [step] } })),
   fc.constant({ tool: 'phantom_no_such_tool', args: {} }),
 );
 const aGarbageLine = fc.oneof(
@@ -63,40 +63,54 @@ const aGarbageLine = fc.oneof(
 );
 
 describe('the built phantom-mcp process', () => {
-  it('reads a topic over stdio, writes nothing to stderr, and exits 0 when stdin closes', async () => {
-    const exit = await runBuiltCli([...handshake, callLine({ tool: 'phantom_read_topic', args: { topic: 'router' } }, FIRST_CALL_ID)], 2);
-    const answer = exit.stdoutLines.map((line) => JSON.parse(line)).find((message) => message.id === FIRST_CALL_ID);
-    expect(answer.result.content[0].text).toBe(readFileSync(path.join(PACKAGE_ROOT, 'topics/router.md'), 'utf8'));
-    expect(exit.stderr).toBe('');
-    expect(exit.exitCode).toBe(0);
-  }, PROCESS_TIMEOUT_MS);
+  it(
+    'simulates over stdio, writes nothing to stderr, and exits 0 when stdin closes',
+    async () => {
+      const exit = await runBuiltCli([...handshake, callLine({ tool: 'simulate_routing', args: { steps: ['out_of_memory'] } }, FIRST_CALL_ID)], 2);
+      const answer = exit.stdoutLines.map((line) => JSON.parse(line)).find((message) => message.id === FIRST_CALL_ID);
+      expect(JSON.parse(answer.result.content[0].text).events[1].decisions[0]).toMatchObject({ tier: 'frontier', heldRequests: 2 });
+      expect(exit.stderr).toBe('');
+      expect(exit.exitCode).toBe(0);
+    },
+    PROCESS_TIMEOUT_MS,
+  );
 
-  it('prints only JSON-RPC 2.0 on stdout and answers each call once, whatever else arrives', async () => {
-    await fc.assert(
-      fc.asyncProperty(fc.array(anyCall, { minLength: 1, maxLength: 6 }), fc.array(aGarbageLine, { maxLength: 3 }), async (calls, garbage) => {
-        const callLines = calls.map((call, position) => callLine(call, FIRST_CALL_ID + position));
-        const exit = await runBuiltCli([...handshake, ...garbage, ...callLines], 1 + calls.length);
-        const messages = exit.stdoutLines.map((line) => {
-          expect(() => JSON.parse(line), `stdout line ${JSON.stringify(line)}`).not.toThrow();
-          return JSON.parse(line) as { jsonrpc?: string; id?: unknown };
-        });
-        for (const message of messages) expect(message.jsonrpc, JSON.stringify(message)).toBe('2.0');
-        for (let position = 0; position < calls.length; position++) {
-          expect(messages.filter((message) => message.id === FIRST_CALL_ID + position), calls[position].tool).toHaveLength(1);
-        }
-        expect(exit.exitCode).toBe(0);
-      }),
-      { numRuns: PROCESS_RUNS },
-    );
-  }, PROCESS_TIMEOUT_MS);
+  it(
+    'prints only JSON-RPC 2.0 on stdout and answers each call once, whatever else arrives',
+    async () => {
+      await fc.assert(
+        fc.asyncProperty(fc.array(anyCall, { minLength: 1, maxLength: 6 }), fc.array(aGarbageLine, { maxLength: 3 }), async (calls, garbage) => {
+          const callLines = calls.map((call, position) => callLine(call, FIRST_CALL_ID + position));
+          const exit = await runBuiltCli([...handshake, ...garbage, ...callLines], 1 + calls.length);
+          const messages = exit.stdoutLines.map((line) => {
+            expect(() => JSON.parse(line), `stdout line ${JSON.stringify(line)}`).not.toThrow();
+            return JSON.parse(line) as { jsonrpc?: string; id?: unknown };
+          });
+          for (const message of messages) expect(message.jsonrpc, JSON.stringify(message)).toBe('2.0');
+          for (let position = 0; position < calls.length; position++) {
+            expect(
+              messages.filter((message) => message.id === FIRST_CALL_ID + position),
+              calls[position].tool,
+            ).toHaveLength(1);
+          }
+          expect(exit.exitCode).toBe(0);
+        }),
+        { numRuns: PROCESS_RUNS },
+      );
+    },
+    PROCESS_TIMEOUT_MS,
+  );
 });
 
 describe('the package', () => {
-  it('ships the built server, runnable as a bin, and every topic', () => {
-    const [packed] = JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: PACKAGE_ROOT, encoding: 'utf8', env: WITHOUT_PNPM_NPM_CONFIG })) as [{ files: { path: string }[] }];
+  it('ships the HTTP and local servers with the router and no bundled guides', () => {
+    const [packed] = JSON.parse(
+      execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: PACKAGE_ROOT, encoding: 'utf8', env: WITHOUT_PNPM_NPM_CONFIG }),
+    ) as [{ files: { path: string }[] }];
     const shipped = packed.files.map((file) => file.path);
     expect(shipped).toContain('dist/cli.mjs');
-    for (const topic of TOPIC_IDS) expect(shipped).toContain(`topics/${topic}.md`);
+    expect(shipped).toEqual(expect.arrayContaining(['dist/http.mjs', 'http.d.mts', 'router/phantom_router.wasm', 'router/reference.json']));
+    expect(shipped.filter((file) => file.startsWith('topics/') || file === 'dist/topics.mjs')).toEqual([]);
     expect(readFileSync(BUILT_CLI, 'utf8').split('\n')[0]).toBe('#!/usr/bin/env node');
     const manifest = jsonAt('package.json') as { bin: Record<string, string> };
     expect(Object.values(manifest.bin)).toEqual(['dist/cli.mjs']);
@@ -106,16 +120,63 @@ describe('the package', () => {
     const manifest = jsonAt('package.json') as { version: string };
     const plugin = jsonAt('plugins/phantom/.claude-plugin/plugin.json') as { name: string; version: string; description: string };
     const marketplace = jsonAt('.claude-plugin/marketplace.json') as { plugins: { name: string; description: string }[] };
-    const pluginServers = jsonAt('plugins/phantom/.mcp.json') as { mcpServers: Record<string, { command: string; args: string[] }> };
+    const pluginServers = jsonAt('plugins/phantom/.mcp.json') as { mcpServers: Record<string, { type: string; url: string }> };
     const readme = textAt('README.md');
     const readmeServers = /```json\n(?<json>[^`]*)```/.exec(readme)?.groups?.json;
     if (readmeServers === undefined) throw new Error('README.md has no ```json block.');
-    const { command, args } = pluginServers.mcpServers.phantom;
+    expect(pluginServers.mcpServers.phantom).toEqual({ type: 'http', url: 'https://phantom.codes/mcp' });
 
     expect(plugin.version, 'plugin.json version').toBe(manifest.version);
     expect(VERSION, 'src/version.mts').toBe(manifest.version);
     expect(marketplace.plugins.find((listed) => listed.name === plugin.name)?.description, 'marketplace.json description').toBe(plugin.description);
     expect(JSON.parse(readmeServers), 'README.md mcpServers block').toEqual(pluginServers);
-    expect(readme, 'README.md setup sentence').toContain(`the command \`${command}\` and the arguments \`${args.join(' ')}\``);
+    expect(readme).toContain('github:connortessaro/phantom-mcp#v' + manifest.version);
+  });
+});
+
+describe('filtered history export', () => {
+  it('requires local consent and prints only the reviewed fields without making an MCP call', () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'phantom-export-'));
+    try {
+      mkdirSync(path.join(folder, 'local'));
+      const record = {
+        picked: 'frontier',
+        reason: 'router:override',
+        outcome: 'ok',
+        held_requests: 2,
+        account: 'private',
+        prompt: 'private',
+        model: 'private',
+        id: 'private',
+        tokens: { in: 12, out: 4, extra: 'private' },
+        ms: { total: 50, other: 'private' },
+        signals: { tool_calls: 2, other: 'private' },
+      };
+      writeFileSync(path.join(folder, 'local', 'requests.jsonl'), JSON.stringify(record));
+      const run = (enabled: string, count: string) =>
+        spawnSync(process.execPath, [BUILT_CLI, '--export-history', count], {
+          encoding: 'utf8',
+          env: { PHANTOM_STATE_DIR: folder, PHANTOM_MCP_HISTORY: enabled },
+        });
+      expect(run('0', '1')).toMatchObject({ status: 1, stdout: '' });
+      expect(run('1', '501')).toMatchObject({ status: 1, stdout: '' });
+      const output = run('1', '1');
+      expect(output.status).toBe(0);
+      expect(JSON.parse(output.stdout)).toEqual({
+        records: [
+          {
+            picked: 'frontier',
+            reason: 'router:override',
+            outcome: true,
+            held_requests: 2,
+            tokens: { in: 12, out: 4 },
+            ms: { total: 50 },
+            signals: { tool_calls: 2 },
+          },
+        ],
+      });
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 });

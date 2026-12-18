@@ -1,7 +1,7 @@
 {
   "name": "@phantomcodes/mcp",
-  "version": "2.1.0",
-  "description": "Simulate PHANTOM routing locally and inspect model usage with opt-in CLI history.",
+  "version": "3.0.0",
+  "description": "Simulate model routing on PHANTOM and analyze routing statistics you choose to share.",
   "license": "Apache-2.0",
   "homepage": "https://phantom.codes",
   "repository": {
@@ -9,12 +9,15 @@
     "url": "git+https://github.com/connortessaro/phantom-mcp.git"
   },
   "type": "module",
+  "exports": {
+    "./http": { "types": "./http.d.mts", "import": "./dist/http.mjs", "default": "./dist/http.mjs" }
+  },
   "bin": {
     "phantom-mcp": "dist/cli.mjs"
   },
   "files": [
     "dist",
-    "topics",
+    "http.d.mts",
     "router",
     "README.md",
     "LICENSE"

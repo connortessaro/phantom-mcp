@@ -13,15 +13,9 @@ it('compares independent presets, resets on replay and never runs input', async 
   expect(simulate({ steps: [...buildSteps] })).toEqual(result);
   const agent = await connectAgent();
   try {
-    for (const [name, args] of [
-      ['simulate_routing', {}],
-      ['search_knowledge', { query: 'hold' }],
-      ['explain_algorithm', {}],
-    ] as const) {
-      const answer = (await agent.callTool(name, args)).result as ToolAnswer;
-      expect(answer.isError).toBeFalsy();
-      expect(answer.content[0].text).toContain('hold');
-    }
+    const answer = (await agent.callTool('simulate_routing')).result as ToolAnswer;
+    expect(answer.isError).toBeFalsy();
+    expect(JSON.parse(answer.content[0].text)).toEqual(result);
     const bad = await agent.callTool('simulate_routing', { steps: ['shell'] });
     expect(bad.error || (bad.result as ToolAnswer).isError).toBeTruthy();
   } finally {

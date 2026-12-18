@@ -8,7 +8,7 @@
     {
       "name": "phantom",
       "source": "./plugins/phantom",
-      "description": "Simulate PHANTOM routing locally and inspect model usage with opt-in CLI history."
+      "description": "Simulate model routing on PHANTOM and analyze routing statistics you choose to share."
     }
   ]
 }
