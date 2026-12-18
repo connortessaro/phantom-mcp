@@ -2,7 +2,7 @@
   "mcpServers": {
     "phantom": {
       "command": "npx",
-      "args": ["-y", "github:connortessaro/phantom-mcp"]
+      "args": ["-y", "github:connortessaro/phantom-mcp#v2.1.0"]
     }
   }
 }

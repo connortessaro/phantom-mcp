@@ -80,3 +80,7 @@ The CLI sends an account's key only to the address it first used for that provid
 ## Changes in 1.12.0
 
 Version 1.12.0 removed `phantom login`, `phantom mcp` and the hosted PHANTOM gateway. The CLI now makes its own PHANTOM key on first use, and every tier runs on an account you connect. Older guides that mention PHANTOM credit, billing, workspace keys or `phantom login` describe the retired service.
+
+### Check model usage
+
+Run `PHANTOM_SWITCHES=1 phantom pi` to see the first model and changes during a run. Use `phantom report --since 1h` for recent totals. CLI 1.13 distinguishes missing provider usage from a measured zero. The hosted tier endpoint receives message history for routing even when Improve AI model is off.

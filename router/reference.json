@@ -1,0 +1,22 @@
+{
+  "router": "a54b9baaaa28f772857596986007d500bd270b3f",
+  "cli": "cade16887e670bd9f2cff12ed5b11a1ee8f1e347",
+  "presets": {
+    "balanced": {
+      "confidenceThreshold": 0.5,
+      "recentWindow": 3,
+      "capableHoldTurns": 2
+    },
+    "conservative": {
+      "confidenceThreshold": 0.4,
+      "recentWindow": 3,
+      "capableHoldTurns": 4
+    },
+    "strict": {
+      "confidenceThreshold": 0.2,
+      "recentWindow": 3,
+      "capableHoldTurns": 8
+    }
+  },
+  "sha256": "34f98ded3cbdb5af8764d1fb9394a4c05cf0dac34694e86e2b0364c993285cc5"
+}

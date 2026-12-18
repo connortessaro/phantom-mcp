@@ -21,7 +21,7 @@ The router reads the last three tool runs (the window) and the agent's recent to
 | --- | --- | --- |
 | Severity | 0 to 1 | The worst failure among the last three tool results. 0.3 is soft (a command "returned non-zero"), 0.7 is hard (a traceback, import error, command not found, assertion, syntax error, timeout or refused connection) and 1.0 is critical (out of memory). A result the tool itself marks as an error counts as at least 0.7 |
 | Production | 0 to 1 | The share of writes and edits among recent writes, edits, reads and plans. 0 when there were none |
-| Spinning | 0 or 1 | 1 when the conversation is at least eight messages deep, the agent made no recent write or edit, and it made no recent read or plan either |
+| Spinning | 0 or 1 | 1 when the conversation is at least eight turns deep (parallel tool results share a turn), the agent made no recent write or edit, and it made no recent read or plan either |
 | Exploring | 0 or 1 | 1 under the same depth and no-write rule, when the agent did make a recent read or plan |
 
 ## The score
@@ -84,11 +84,20 @@ The router keeps holds in memory by session id: at most 10,000 sessions, and it 
 The router reads OpenAI Chat Completions, OpenAI Responses and Anthropic Messages requests, and needs no API key. Clone [connortessaro/phantom](https://github.com/connortessaro/phantom) and run `pnpm build` with Node.js 24 on macOS or Linux; the build installs Rust 1.99 in your user cache if needed. Then, from the repository root:
 
 ```js
-const { scoreAuto, selectAuto, selectAutoWithHold } = require('./index.cjs')
-// messages: an array of chat messages in the chosen format
-await scoreAuto(messages)                                     // { score, source, signals, override? }
-await selectAuto(messages, 'openai_chat', 'session-1', 'strict') // keeps the hold in memory per session id
-await selectAutoWithHold(messages, 'openai_chat', 0, 'balanced') // you carry heldRequests yourself
+const { selectAutoWithHold } = require('./index.cjs')
+const messages = [{role: 'user', content: 'Fix the build'}]
+async function demo() {
+  const start = await selectAutoWithHold(messages)
+  messages.push(
+    {role: 'assistant', content: null, tool_calls: [
+      {id: '1', type: 'function', function: {name: 'bash', arguments: '{"command":"make"}'}}
+    ]},
+    {role: 'tool', tool_call_id: '1', content: 'fatal runtime error: out of memory'}
+  )
+  const next = await selectAutoWithHold(messages, 'openai_chat', start.heldRequests, 'balanced')
+  console.log(JSON.stringify([start.tier, next.tier, next.heldRequests]))
+}
+demo() // ["standard","frontier",2]
 ```
 
 ## Where it comes from

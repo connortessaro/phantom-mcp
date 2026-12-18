@@ -59,3 +59,7 @@ Body: `command`, `version` and `os`. The CLI sends it once per command, only whi
 ## Retired routes
 
 On 17 December 2026 PHANTOM stopped running models, selling credit and keeping accounts. Routes from before then are gone, among them `/v1/chat/completions`, `/v1/messages`, the `/v1/key/…` routes, billing, device sign-in and `/v1/workspaces/…`. CLI versions before 1.12.0 and phantom-mcp versions before 2.0.0 used them.
+
+### Carry a hold across requests
+
+CLI 1.13 sends `x-phantom-held-requests: 0` for a new task. When the tier endpoint returns that header, pass the returned count (0 to 8) on the next distinct step. Retry the same step with the original count. Older clients rely on server memory.
