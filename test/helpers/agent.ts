@@ -1,14 +1,13 @@
 import { InMemoryTransport } from '@modelcontextprotocol/server';
-import { createPhantomInfoServer } from '../../src/server.mts';
-import { readTopics } from '../../src/topics.mts';
+import { createLocalServer } from '../../src/local.mts';
 
-export type ToolAnswer = { content: { type: string; text: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean };
-export type ListedTool = { name: string; description?: string; inputSchema: { properties?: Record<string, { enum?: string[] }> }; annotations?: Record<string, boolean> };
+export type ToolAnswer = { content: { type: string; text: string }[]; isError?: boolean };
+export type ListedTool = { name: string; annotations?: Record<string, boolean> };
 export type ProtocolReply = { result?: unknown; error?: { code: number; message: string } };
 
 export async function connectAgent() {
   const [agentSide, serverSide] = InMemoryTransport.createLinkedPair();
-  await createPhantomInfoServer(readTopics()).connect(serverSide);
+  await createLocalServer().connect(serverSide);
   const waiting = new Map<number, (reply: ProtocolReply) => void>();
   agentSide.onmessage = (message) => {
     const reply = message as ProtocolReply & { id?: number };

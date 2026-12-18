@@ -30,22 +30,6 @@ const { reference, simulate, buildSteps } = await import('../dist/simulator.mjs'
 const { inspect } = await import('../dist/history.mjs');
 assert.equal(digest(bundled), reference.sha256);
 assert.deepEqual(native.presets(), reference.presets);
-const topic = readFileSync('topics/router.md', 'utf8');
-const code = topic.split('## Run it yourself')[1].split('```js\n')[1].split('```')[0];
-const answer = execFileSync(process.execPath, ['--input-type=commonjs', '-e', code], { cwd: router, encoding: 'utf8' });
-assert.deepEqual(JSON.parse(answer), ['standard', 'frontier', 2]);
-for (const [name, settings] of Object.entries(reference.presets)) {
-  assert.ok(
-    topic
-      .split('\n')
-      .some(
-        (line) =>
-          line.startsWith('| `' + name + '`') &&
-          line.endsWith(`| ${settings.confidenceThreshold} | ${settings.capableHoldTurns} requests | ${settings.recentWindow} tool runs |`),
-      ),
-    name,
-  );
-}
 for (const steps of [buildSteps, Array(8).fill('read'), ['timeout', 'write', 'test_failure', 'test_failure', 'success']]) {
   const result = simulate({ steps });
   const messages = [{ role: 'user', content: 'Fix the build on the small CI runner.' }];
@@ -91,4 +75,4 @@ try {
 }
 assert.equal(reference.router, revision(router), 'Router revision changed. Review decisions and refresh the pins.');
 assert.equal(reference.cli, revision(cli), 'CLI revision changed. Review log compatibility and refresh the pins.');
-console.log('Native router, simulator, topic example, presets and CLI logs agree.');
+console.log('Native router, simulator, presets and CLI logs agree.');

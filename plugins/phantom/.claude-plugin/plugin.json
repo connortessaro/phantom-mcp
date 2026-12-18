@@ -1,7 +1,7 @@
 {
   "name": "phantom",
-  "version": "2.1.0",
-  "description": "Simulate PHANTOM routing locally and inspect model usage with opt-in CLI history.",
+  "version": "3.0.0",
+  "description": "Simulate model routing on PHANTOM and analyze routing statistics you choose to share.",
   "author": {
     "name": "PHANTOM"
   },
@@ -10,7 +10,6 @@
   "keywords": [
     "phantom",
     "router",
-    "mcp",
-    "docs"
+    "mcp"
   ]
 }
