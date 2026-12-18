@@ -37,17 +37,14 @@ describe('the tools', () => {
     expect(topicFilesOnDisk()).toEqual([...TOPIC_IDS].sort());
   });
 
-  it('list each topic with the title and summary its file opens with', async () => {
+  it('list each topic with the title and summary its file opens with, and name it by that title in phantom_read_topic', async () => {
+    const readDescription = (await readTool()).description ?? '';
     for (const entry of (await listing()).topics) {
       const [titleLine, , summaryLine] = fileText(entry.topic as TopicId).split('\n');
       expect(titleLine).toBe(`# ${entry.title}`);
       expect(summaryLine).toBe(entry.summary);
+      expect(readDescription).toContain(`${entry.topic}: ${entry.title}.`);
     }
-  });
-
-  it('name every topic in the phantom_read_topic description', async () => {
-    const description = (await readTool()).description ?? '';
-    for (const topic of TOPIC_IDS) expect(description).toContain(`${topic}:`);
   });
 
   it('return each topic file as it is, and the same answer when called again', async () => {
