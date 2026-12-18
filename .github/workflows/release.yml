@@ -24,6 +24,23 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - id: pins
+        run: |
+          node -e 'for (const key of ["router","cli"]) console.log(key+"="+(process.env.GITHUB_EVENT_NAME==="schedule"?"main":require("./router/reference.json")[key]))' >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: connortessaro/phantom
+          ref: ${{ steps.pins.outputs.router }}
+          path: router-reference
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: connortessaro/phantom-cli
+          ref: ${{ steps.pins.outputs.cli }}
+          path: cli-reference
+          persist-credentials: false
+      - run: node router-reference/build.mjs
+      - run: node scripts/reference.mjs router-reference cli-reference
       - name: Check tag matches package version
         run: |
           version=$(node -p "require('./package.json').version")

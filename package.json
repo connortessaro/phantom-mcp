@@ -1,7 +1,7 @@
 {
   "name": "@phantomcodes/mcp",
-  "version": "2.0.0",
-  "description": "An MCP server that tells a coding agent how PHANTOM works: its System One model, the tier router, the CLI and the API.",
+  "version": "2.1.0",
+  "description": "Simulate PHANTOM routing locally and inspect model usage with opt-in CLI history.",
   "license": "Apache-2.0",
   "homepage": "https://phantom.codes",
   "repository": {
@@ -15,6 +15,7 @@
   "files": [
     "dist",
     "topics",
+    "router",
     "README.md",
     "LICENSE"
   ],

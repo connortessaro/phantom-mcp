@@ -29,9 +29,9 @@ const firstCellsOfReadmeTableUnder = (heading: string) => {
 };
 
 describe('the tools', () => {
-  it('are phantom_list_topics and phantom_read_topic, and both only read', async () => {
+  it('expose the documented read-only tools', async () => {
     const tools = await agent.listTools();
-    expect(tools.map((tool) => tool.name).sort()).toEqual(['phantom_list_topics', 'phantom_read_topic']);
+    expect(tools.map((tool) => tool.name).sort()).toEqual(firstCellsOfReadmeTableUnder('Tools').sort());
     for (const tool of tools) expect(tool.annotations, tool.name).toEqual(READS_ONLY);
   });
 

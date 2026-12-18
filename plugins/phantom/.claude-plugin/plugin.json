@@ -1,7 +1,7 @@
 {
   "name": "phantom",
-  "version": "2.0.0",
-  "description": "Ask your agent how PHANTOM works: its System One model, the tier router, the CLI and the API.",
+  "version": "2.1.0",
+  "description": "Simulate PHANTOM routing locally and inspect model usage with opt-in CLI history.",
   "author": {
     "name": "PHANTOM"
   },
