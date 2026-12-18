@@ -6,8 +6,10 @@ export function parseTopic(topic, markdown) {
     const parts = TITLE_THEN_SUMMARY.exec(markdown)?.groups;
     if (!parts)
         throw new Error(`topics/${topic}.md must open with a "# Title" line, a blank line and a summary paragraph.`);
-    return { topic, title: parts.title.trim(), summary: parts.summary.replaceAll('\n', ' ').trim(), markdown };
+    return { title: parts.title.trim(), summary: parts.summary.replaceAll('\n', ' ').trim(), markdown };
 }
 export function readTopics() {
-    return TOPIC_IDS.map((topic) => parseTopic(topic, readFileSync(new URL(`${topic}.md`, TOPICS_FOLDER), 'utf8')));
+    const readTopic = (topic) => parseTopic(topic, readFileSync(new URL(`${topic}.md`, TOPICS_FOLDER), 'utf8'));
+    // TOPIC_IDS lists every TopicId, so the record holds a topic for each id.
+    return Object.fromEntries(TOPIC_IDS.map((topic) => [topic, readTopic(topic)]));
 }

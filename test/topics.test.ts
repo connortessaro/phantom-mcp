@@ -12,7 +12,7 @@ describe('parseTopic', () => {
     fc.assert(
       fc.property(fc.constantFrom(...TOPIC_IDS), oneLine, oneLine, fc.string(), (topic, title, summary, body) => {
         const markdown = `# ${title}\n\n${summary}\n\n${body}`;
-        expect(parseTopic(topic, markdown)).toEqual({ topic, title, summary, markdown });
+        expect(parseTopic(topic, markdown)).toEqual({ title, summary, markdown });
       }),
     );
   });

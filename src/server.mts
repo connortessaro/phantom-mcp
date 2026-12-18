@@ -9,18 +9,8 @@ const TopicListSchema = z.object({
   topics: z.array(z.object({ topic: z.enum(TOPIC_IDS), title: z.string(), summary: z.string() })),
 });
 
-function topicsById(topics: readonly Topic[]): Map<TopicId, Topic> {
-  const byId = new Map(topics.map((topic) => [topic.topic, topic]));
-  const missing = TOPIC_IDS.filter((id) => !byId.has(id));
-  if (missing.length > 0 || byId.size !== topics.length) {
-    throw new Error(`Pass each topic once. Missing: ${missing.join(', ') || 'none'}; given ${topics.length} for ${byId.size} ids.`);
-  }
-  return byId;
-}
-
-export function createPhantomInfoServer(topics: readonly Topic[]): McpServer {
-  const byId = topicsById(topics);
-  const listing = { topics: TOPIC_IDS.map((id) => byId.get(id)!).map(({ topic, title, summary }) => ({ topic, title, summary })) };
+export function createPhantomInfoServer(topics: Readonly<Record<TopicId, Topic>>): McpServer {
+  const listing = { topics: TOPIC_IDS.map((topic) => ({ topic, title: topics[topic].title, summary: topics[topic].summary })) };
   const server = new McpServer({ name: 'phantom', version: VERSION });
 
   server.registerTool(
@@ -45,7 +35,7 @@ export function createPhantomInfoServer(topics: readonly Topic[]): McpServer {
       inputSchema: z.object({ topic: z.enum(TOPIC_IDS).describe('A topic id from phantom_list_topics.') }).strict(),
       annotations: READS_BUNDLED_TEXT,
     },
-    ({ topic }): CallToolResult => ({ content: [{ type: 'text', text: byId.get(topic)!.markdown }] }),
+    ({ topic }): CallToolResult => ({ content: [{ type: 'text', text: topics[topic].markdown }] }),
   );
 
   return server;
