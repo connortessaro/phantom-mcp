@@ -2,7 +2,7 @@
   "name": "@phantomcodes/mcp",
   "version": "3.0.0",
   "description": "Simulate model routing on PHANTOM and analyze routing statistics you choose to share.",
-  "license": "Apache-2.0",
+  "license": "(MIT AND Apache-2.0)",
   "homepage": "https://phantom.codes",
   "repository": {
     "type": "git",

@@ -69,3 +69,9 @@ Commit rebuilt `dist/` files with source changes. Installations use them directl
 [reference.json](router/reference.json) pins the router and CLI. Build the native router in its checkout, then run `node scripts/reference.mjs ../phantom ../phantom-cli` here to compare decisions, presets and the CLI log fixture. CI checks both upstream branches daily.
 
 To update the pins, check out the reviewed revisions, install the router’s pinned toolchain and `wasm32-unknown-unknown`, then append `--refresh` to the comparison command. Review the changes in `router/` and rerun the tests.
+
+## License
+
+The [MIT license](LICENSE) covers the PHANTOM MCP server and plugin.
+The bundled WebAssembly router includes Apache 2.0 code from NVIDIA NeMo Switchyard.
+Keep the [router license](router/LICENSE) and [notice](router/NOTICE) with the binary.

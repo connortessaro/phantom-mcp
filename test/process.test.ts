@@ -109,6 +109,10 @@ describe('the package', () => {
     ) as [{ files: { path: string }[] }];
     const shipped = packed.files.map((file) => file.path);
     expect(shipped).toContain('dist/cli.mjs');
+    expect(shipped).toEqual(expect.arrayContaining(['LICENSE', 'router/LICENSE', 'router/NOTICE']));
+    expect(textAt('LICENSE')).toMatch(/^MIT License/);
+    expect(textAt('router/LICENSE')).toContain('Apache License');
+    expect(textAt('router/NOTICE')).toContain('NVIDIA');
     expect(shipped).toEqual(expect.arrayContaining(['dist/http.mjs', 'http.d.mts', 'router/phantom_router.wasm', 'router/reference.json']));
     expect(shipped.filter((file) => file.startsWith('topics/') || file === 'dist/topics.mjs')).toEqual([]);
     expect(readFileSync(BUILT_CLI, 'utf8').split('\n')[0]).toBe('#!/usr/bin/env node');

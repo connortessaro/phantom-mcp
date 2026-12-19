@@ -22,13 +22,14 @@ if (mode === '--refresh') {
     env: { ...process.env, RUSTFLAGS: `--remap-path-prefix=${cargoHome}=/cargo --remap-path-prefix=${router}=/router -C strip=symbols` },
   });
   copyFileSync(join(router, 'target/wasm32-unknown-unknown/release/phantom_router.wasm'), bundled);
-  copyFileSync(join(router, 'NOTICE'), 'router/NOTICE');
+  for (const file of ['LICENSE', 'NOTICE']) copyFileSync(join(router, 'dist', file), join('router', file));
   const pins = { router: revision(router), cli: revision(cli), presets: native.presets(), sha256: digest(bundled) };
   writeFileSync('router/reference.json', JSON.stringify(pins, null, 2) + '\n');
 }
 const { reference, simulate, buildSteps } = await import('../dist/simulator.mjs');
 const { inspect } = await import('../dist/history.mjs');
 assert.equal(digest(bundled), reference.sha256);
+for (const file of ['LICENSE', 'NOTICE']) assert.equal(digest(join('router', file)), digest(join(router, 'dist', file)), file);
 assert.deepEqual(native.presets(), reference.presets);
 for (const steps of [buildSteps, Array(8).fill('read'), ['timeout', 'write', 'test_failure', 'test_failure', 'success']]) {
   const result = simulate({ steps });
