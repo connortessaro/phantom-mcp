@@ -1,6 +1,7 @@
 import * as z from 'zod/v4';
 import { preset, reference } from "./simulator.mjs";
 const reasons = {
+    'retry-choice': 'The user chose this tier for a retry after a failed check.',
     'router:override': 'A critical error, repeated failure or compaction triggered an override.',
     'router:dimensions': 'The signal score crossed the preset threshold.',
     'router:capable_hold': 'An earlier escalation kept this request on Frontier.',

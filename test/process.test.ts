@@ -135,13 +135,13 @@ describe('the package', () => {
 });
 
 describe('filtered history export', () => {
-  it('requires local consent and prints only the reviewed fields without making an MCP call', () => {
+  it.each(['router:override','retry-choice'])('requires consent and limits the exported fields for %s', (reason) => {
     const folder = mkdtempSync(path.join(tmpdir(), 'phantom-export-'));
     try {
       mkdirSync(path.join(folder, 'local'));
       const record = {
         picked: 'frontier',
-        reason: 'router:override',
+        reason,
         outcome: 'ok',
         held_requests: 2,
         account: 'private',
@@ -166,7 +166,7 @@ describe('filtered history export', () => {
         records: [
           {
             picked: 'frontier',
-            reason: 'router:override',
+            reason,
             outcome: true,
             held_requests: 2,
             tokens: { in: 12, out: 4 },

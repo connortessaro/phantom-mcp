@@ -56,6 +56,11 @@ it('uses only the supplied records and never falls back to a log on the server',
   expect(report).toMatchObject({ requests: 1, heldOnFrontier: 1, tokens: sample.tokens });
   expect(await run('analyze_workload', [sample])).toEqual(report);
   expect(await run('explain_routing', [sample])).toMatchObject({ newestFirst: [{ successful: true, reason: sample.reason }] });
+  const chosen = { ...sample, reason: 'retry-choice' };
+  expect(await run('explain_routing', [chosen])).toMatchObject({
+    newestFirst: [{ reason: chosen.reason, explanation: 'The user chose this tier for a retry after a failed check.' }],
+  });
+  expect(await run('analyze_workload', [chosen])).toMatchObject({ requests: 1, heldOnFrontier: 0 });
   expect(await run('analyze_workload', [{ ...sample, picked: 'standard', reason: 'router:dimensions', tokens: null }])).toMatchObject({
     requests: 1,
     frontier: 0,
@@ -74,6 +79,8 @@ it('rejects free text and undeclared fields including nested data', async () => 
     { model: 'secret' },
     { tokens: { ...sample.tokens, key: 'secret' } },
     { reason: 'secret' },
+    { reason: 'retry-choice:secret' },
+    { failureHints: { '1': 'secret' } },
     { outcome: 'secret' },
   ]) {
     const response = await rpc('tools/call', call('analyze_workload', { records: [{ ...sample, ...field }] }), optIn);
